@@ -1,0 +1,15 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+
+# Development transcript, traces and generated submission files
+log.txt
+agent-trace/
+*.zip
+/output.csv
+submission-stage/
+code/.cache/
+code/runs/
+code/traces/*
+!code/traces/.gitkeep
