@@ -23,6 +23,10 @@ SCHEDULE_FIELDS = ("start_date", "review_days")  # a term may give only the date
 DAY = rf"(\d{{4}}-\d{{2}}-\d{{2}}|(?:{'|'.join(MONTHS)})\s+\d{{1,2}})"
 RULE_DATE = re.compile(rf"(?:\beffective(?:\s+(?:on|from))?|\bas of|^\s*from)\s+{DAY}\b", re.IGNORECASE)
 MONTH_DAY = re.compile(rf"\b(?:{'|'.join(MONTHS)})\s+\d{{1,2}}\b")
+# Kinds that can only take something away. One that is refused must not be read as if it were never written.
+RESTRICTIVE_KINDS = ("creative_condition", "conditional_test", "shared_cap", "max_bookings", "min_confirmed_outcomes",
+                     "min_media_per_arm", "no_rollout")
+NOT_A_MISREADING = ("superseded by", "not yet in effect", "contradicting values")
 DATED_KINDS = ("outcome_value", "booking_price", "shared_cap", "max_bookings", "min_confirmed_outcomes",
                "min_media_per_arm", "no_rollout")
 # A rule of the question binds one ad or scope only when the quote names it.
@@ -168,7 +172,7 @@ def _check(raw, dossier: dict, known: dict) -> Term:
         raise Rejected("a shared cap needs two or more ads")
     priced = any(_is_number(fields.get(k)) for k in ("arm_price_usd", "total_usd"))
     dated = any(fields.get(k) is not None for k in SCHEDULE_FIELDS)
-    if kind == "test_option" and not priced and (not dated or set(fields) - {*SCHEDULE_FIELDS, "label"}):
+    if kind == "test_option" and not priced and (not dated or set(fields) - set(SCHEDULE_FIELDS)):
         raise Rejected("a test option needs arm_price_usd or total_usd")
     keep = fields.get("keep_top_pct")
     if keep is not None and not (_is_number(keep) and 0 < keep < 100):
@@ -242,6 +246,26 @@ def _settle(versions: list[Term]) -> Term | None:
         pick = max if kind in LARGEST_WINS else min
         return pick(pool, key=lambda t: (t.value or 0, t.count or 0))
     return stamped[0] if len({_amount(t) for t in stamped}) == 1 else None
+
+
+def unread_rules(rejected, terms, dossier: dict) -> tuple:
+    """Restrictive rules that were refused and never read correctly: [{kind, source_id, ad_id, scope_id, reason}].
+    A rule of a booking note carries that booking's ad and scope."""
+    known = sources(dossier)
+    read = {(t.kind, t.source_id) for t in terms}
+    found: dict = {}
+    for refusal in rejected:
+        term, reason = refusal["term"], refusal["reason"]
+        if not isinstance(term, dict) or reason.startswith(NOT_A_MISREADING):
+            continue
+        kind, source_id = term.get("kind"), term.get("source_id")
+        if kind not in RESTRICTIVE_KINDS or (kind, str(source_id)) in read:
+            continue
+        _, row = known.get(str(source_id), ("", None))
+        found.setdefault((kind, str(source_id)), {
+            "kind": kind, "source_id": str(source_id), "reason": reason,
+            "ad_id": row["ad_id"] if row else None, "scope_id": row["scope_id"] if row else None})
+    return tuple(found.values())
 
 
 def verify(raw_terms, dossier: dict) -> tuple[tuple, tuple]:

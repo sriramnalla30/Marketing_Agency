@@ -8,12 +8,12 @@ from dataclasses import dataclass, replace
 from .. import prompts
 from ..llm.client import FatalLLMError, LLMError
 from .spec import Spec, build_messages, parse_spec
-from .verify_terms import date_written, verify
+from .verify_terms import date_written, unread_rules, verify
 
 NO_TERMS = "no terms list in the reply"
 # Refusals a second attempt can put right; the others mean the rule is not there.
 FIXABLE = ("the quote is not in the source", "missing ", "the source names several ads", "a test option needs",
-           "the number is not in the quote", NO_TERMS)
+           "the number ", "keep_top_pct ", "value must be", "count must be", "fields must be", NO_TERMS)
 EXCLUDES = re.compile(r"\b(?:exclud\w*|leave\b.*\bout|(?:do not|don't) (?:book|fund|run|use|include|buy)|"
                       r"drop|remove|except|skip|paused?)\b", re.IGNORECASE)
 VERBS = r"(?:book|fund|run|use|consider|include|buy)"
@@ -25,6 +25,7 @@ class Reading:
     binding: Spec  # only what code can enforce from the written text
     terms: tuple
     rejected: tuple
+    unread: tuple = ()  # restrictive rules that stayed refused
 
 
 def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> Reading:
@@ -60,7 +61,7 @@ def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> 
             rejected = (*rejected, {"term": None, "reason": f"the second attempt failed: {failure or NO_TERMS}"})
 
     spec = parse_spec(raw, dossier)
-    return Reading(spec, _binding(spec, dossier), terms, rejected)
+    return Reading(spec, _binding(spec, dossier), terms, rejected, unread_rules(rejected, terms, dossier))
 
 
 def _binding(spec: Spec, dossier: dict) -> Spec:

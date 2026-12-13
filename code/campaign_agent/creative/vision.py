@@ -8,6 +8,8 @@ from ..llm.client import FatalLLMError, LLMError
 from ..planning.constrain import conditions_for
 
 DESCRIBE_LIMIT = 4
+CHECK_IMAGES = 10  # a condition is judged on every image of the ad
+WRONG_SHAPE = "the reply listed its requirements in the wrong shape"
 
 
 def _ask(client, purpose: str, prompt_name: str, payload: dict, shots: list, usage: list) -> dict:
@@ -22,10 +24,12 @@ def _verdict(reply: dict) -> tuple[bool | None, str]:
     """(met, what was seen). Code combines the requirements: one that fails fails the condition, and all of them
     have to pass. The model's own summary counts only when it listed none."""
     listed = reply.get("requirements")
-    parts = [p for p in listed if isinstance(p, dict)] if isinstance(listed, list) else []
-    if not parts:
+    if listed is None or listed == []:
         met = reply.get("meets")
         return met if isinstance(met, bool) else None, str(reply.get("evidence") or "")
+    parts = [p for p in listed if isinstance(p, dict)] if isinstance(listed, list) else []
+    if not isinstance(listed, list) or len(parts) != len(listed):  # an entry that cannot be read never passes
+        return False if any(p.get("met") is False for p in parts) else None, WRONG_SHAPE
     answers = [p.get("met") for p in parts]
     met = False if False in answers else True if all(a is True for a in answers) else None
     deciding = [p for p in parts if p.get("met") is not True] or parts
@@ -54,10 +58,14 @@ def check_conditions(dossier: dict, pairs, terms, library, client, *, usage: lis
         ad = ads[ad_id]
         condition = " ".join(dict.fromkeys(notes.get(t.source_id) or t.text or t.quote for t in rules))
         keep = next((t.fields["keep_top_pct"] for t in rules if t.fields.get("keep_top_pct")), None)
-        shots = library.shots(ad["media_paths"], _windows(dossier, ad_id, scope_id), keep) if library else []
+        missed: list = []
+        shots = library.shots(ad["media_paths"], _windows(dossier, ad_id, scope_id), keep, max_images=CHECK_IMAGES,
+                              every_window=True, missed=missed) if library else []
         record = {"ad_id": ad_id, "scope_id": scope_id, "condition": condition, "frames": [s[0] for s in shots],
-                  "meets": None, "evidence": "", "shows": ""}
-        if ad["media_paths"] and not shots:
+                  "missed": missed, "meets": None, "evidence": "", "shows": ""}
+        if ad["media_paths"] and not library:
+            record["evidence"] = "no media library was given, so nothing was looked at"
+        elif ad["media_paths"] and not shots:
             record["evidence"] = "the media file could not be read"
         else:
             payload = {"condition": condition, "copy": ad["ad_copy"], "cta": ad["cta"], "media": ad["media_type"],
@@ -75,6 +83,9 @@ def check_conditions(dossier: dict, pairs, terms, library, client, *, usage: lis
             else:
                 record["meets"], record["evidence"] = _verdict(reply)
                 record["shows"] = str(reply.get("shows") or "")
+                if record["meets"] is True and missed:
+                    record["meets"] = None
+                    record["evidence"] = f"part of the media was not seen: {'; '.join(missed)}"
         conditions[(ad_id, scope_id)] = record["meets"]
         records.append(record)
     return conditions, records
@@ -94,10 +105,13 @@ def describe_media(dossier: dict, ad_ids, library, client, *, usage: list) -> tu
             continue
         if len(seen) >= DESCRIBE_LIMIT:
             break
-        shots = library.shots(ad["media_paths"], windows)
+        missed: list = []
+        shots = library.shots(ad["media_paths"], windows, missed=missed)
         if not shots:
-            warnings.append(f"media of {ad_id} could not be read")
+            warnings.append(f"media of {ad_id} could not be read: {'; '.join(missed)}")
             continue
+        if missed:
+            warnings.append(f"media of {ad_id} was only partly read: {'; '.join(missed)}")
         payload = {"media": ad["media_type"], "frames": [s[0] for s in shots]}
         try:
             reply = _ask(client, "media_describe", "media_describe", payload, shots, usage)
@@ -106,7 +120,10 @@ def describe_media(dossier: dict, ad_ids, library, client, *, usage: list) -> tu
         except LLMError as error:
             warnings.append(f"describing the media of {ad_id} failed: {error}")
             continue
+        said = {k: reply[k] for k in ("shows", "visible_text", "frames") if reply.get(k)}
+        if not said:
+            warnings.append(f"the description of the media of {ad_id} was empty")
+            continue
         seen[key] = len(described)
-        described.append({"ad_ids": [ad_id], "brand": ad["brand"], "ad_source": ad["ad_source"],
-                          **{k: reply[k] for k in ("shows", "visible_text", "frames") if reply.get(k)}})
+        described.append({"ad_ids": [ad_id], "brand": ad["brand"], "ad_source": ad["ad_source"], **said})
     return described, warnings

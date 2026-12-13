@@ -12,6 +12,7 @@ from pathlib import Path
 LONGEST_SIDE = 768
 MAX_IMAGES = 3
 MAX_FRAMES = 3
+MAX_WINDOWS = 8  # frames when every played stretch has to be seen
 VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
 DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
 TIMEOUT_S = 60
@@ -21,24 +22,35 @@ class MediaLibrary:
     def __init__(self, dataset_dir: Path | str, cache_dir: Path | str):
         self.dataset_dir, self.cache_dir = Path(dataset_dir), Path(cache_dir)
 
-    def shots(self, paths, windows=None, keep_top: float | None = None) -> list[tuple[str, bytes]]:
+    def shots(self, paths, windows=None, keep_top: float | None = None, *, max_images: int = MAX_IMAGES,
+              every_window: bool = False, missed: list | None = None) -> list[tuple[str, bytes]]:
         """[(label, jpeg)]. `windows` are the (start_ms, end_ms) stretches of a video that actually played;
-        `keep_top` is the percentage of the height that will be served, counted from the top."""
+        `keep_top` is the percentage of the height that will be served, counted from the top. Whatever could not
+        be shown is described in `missed`."""
+        missed = [] if missed is None else missed
         found, images = [], 0
         for relative in paths or []:
+            name = str(relative).rsplit("/", 1)[-1]
             path = self._resolve(relative)
             if path is None:
+                missed.append(f"{name} was not found under the media folder")
                 continue
             if path.suffix.lower() in VIDEO_SUFFIXES:
-                for second in self._seconds(path, windows):
+                for second in self._seconds(path, windows, every_window, missed):
                     data = _top(self._cached(path, second), keep_top)
                     if data:
                         found.append((_clock(second), data))
-            elif images < MAX_IMAGES:
+                    else:
+                        missed.append(f"no frame at {_clock(second)} of {name}")
+            elif images < max_images:
                 data = _top(self._cached(path, None), keep_top)
                 if data:
                     images += 1
                     found.append((f"image {images}", data))
+                else:
+                    missed.append(f"{name} could not be read")
+            else:
+                missed.append(f"{name} is beyond the first {max_images} images")
         return found
 
     def _resolve(self, relative: str) -> Path | None:
@@ -46,16 +58,22 @@ class MediaLibrary:
         path = (self.dataset_dir / relative).resolve()
         return path if path.is_relative_to(root) and path.is_file() else None
 
-    def _seconds(self, path: Path, windows) -> list[float]:
+    def _seconds(self, path: Path, windows, every_window: bool, missed: list) -> list[float]:
         if windows:
             if len(windows) == 1:  # one stretch: look near its start, middle and end, not only the middle
                 (start, end), = windows
                 return sorted({round((start + (end - start) * part) / 1000, 1) for part in (0.25, 0.5, 0.75)})
             middles = sorted({round((start + end) / 2000, 1) for start, end in windows})
-            step = max(1, len(middles) / MAX_FRAMES)
-            return [middles[int(i * step)] for i in range(min(MAX_FRAMES, len(middles)))]
+            limit = MAX_WINDOWS if every_window else MAX_FRAMES
+            if len(middles) <= limit:
+                return middles
+            if every_window:
+                missed.append(f"{len(middles) - limit} played stretches of {path.name} were not sampled")
+            # evenly spread, always with the first and the last stretch
+            return [middles[round(i * (len(middles) - 1) / (limit - 1))] for i in range(limit)]
         length = self._duration(path)
         if not length:
+            missed.append(f"the length of {path.name} could not be read")
             return [0.5]
         return sorted({round(min(t, max(length - 0.2, 0)), 1) for t in (0.5, length * 0.5, length * 0.9)})
 
@@ -72,7 +90,7 @@ class MediaLibrary:
             import imageio_ffmpeg
 
             return subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), *arguments], capture_output=True,
-                                  timeout=TIMEOUT_S, check=False)
+                                  stdin=subprocess.DEVNULL, timeout=TIMEOUT_S, check=False)
         except (ImportError, OSError, RuntimeError, subprocess.SubprocessError):
             return None
 
@@ -104,7 +122,9 @@ class MediaLibrary:
                 output = io.BytesIO()
                 image.save(output, "JPEG", quality=85)
                 return output.getvalue()
-        except (ImportError, OSError, ValueError):
+        except ImportError:
+            return None
+        except (OSError, ValueError, Image.DecompressionBombError):
             return None
 
     def _store(self, target: Path, data: bytes) -> None:
@@ -131,7 +151,9 @@ def _top(data: bytes | None, percent: float | None) -> bytes | None:
             output = io.BytesIO()
             image.crop((0, 0, image.width, round(image.height * percent / 100))).save(output, "JPEG", quality=92)
             return output.getvalue()
-    except (ImportError, OSError, ValueError):
+    except ImportError:
+        return None
+    except (OSError, ValueError, Image.DecompressionBombError):
         return None
 
 

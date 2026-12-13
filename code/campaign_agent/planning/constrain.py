@@ -46,14 +46,18 @@ class Constraints:
         return tuple(sorted((o for o in self.options if not o.blocked), key=order))
 
 
-def constrain(bundle: MetricBundle, request: dict, spec: Spec, terms, conditions: Mapping | None = None) -> Constraints:
-    """`conditions` is {(ad_id, scope_id): True | False | None} from the media check."""
+def constrain(bundle: MetricBundle, request: dict, spec: Spec, terms, conditions: Mapping | None = None,
+              unread=()) -> Constraints:
+    """`conditions` is {(ad_id, scope_id): True | False | None} from the media check. `unread` names the bookings
+    whose note has a rule that could not be read."""
     terms = tuple(terms)
     # A rule with no ad and no scope is about the whole plan; a booking note's rule is about its own booking.
     plan_wide = [t for t in terms if t.ad_id is None and t.scope_id is None]
     rollout_allowed = spec.rollout_allowed and not any(t.kind == "no_rollout" for t in plan_wide)
     bookings = [spec.max_bookings, *(t.count for t in plan_wide if t.kind == "max_bookings")]
-    options = tuple(_option(c, request, spec, terms, rollout_allowed, conditions or {}) for c in bundle.candidates)
+    held = {(u["ad_id"], u["scope_id"]) for u in unread if u["ad_id"] and u["kind"] != "conditional_test"}
+    options = tuple(_option(c, request, spec, terms, rollout_allowed, conditions or {}, held)
+                    for c in bundle.candidates)
     return Constraints(
         budget=request["budget_usd"],
         rollout_allowed=rollout_allowed,
@@ -92,7 +96,7 @@ def _minimum(spec: Spec, terms, ad_id: str, scope_id: str) -> int | None:
     return max((m for m in stated if m is not None), default=None)
 
 
-def _option(candidate: Candidate, request, spec: Spec, terms, rollout_allowed, conditions) -> Option:
+def _option(candidate: Candidate, request, spec: Spec, terms, rollout_allowed, conditions, held) -> Option:
     ad_id, scope_id, result = candidate.ad_id, candidate.scope_id, candidate.result
     objective = request["objective"]
     limits = (candidate.max_fundable_usd, candidate.capacity_spend_cap_usd, request["budget_usd"])
@@ -128,6 +132,8 @@ def _option(candidate: Candidate, request, spec: Spec, terms, rollout_allowed, c
         met = conditions.get((ad_id, scope_id))
         if met is not True:
             reasons.append("creative_failed" if met is False else "creative_unverified")
+    if (ad_id, scope_id) in held:
+        reasons.append("rule_unread")
 
     return Option(
         ad_id=ad_id, scope_id=scope_id, cap_usd=cap, booking_price=price, blocked=tuple(reasons),

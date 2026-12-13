@@ -14,7 +14,7 @@ BLOCK_CODES = {
     "rollout_not_allowed": "G8", "filtered_out": "G8", "below_min_outcomes": "G8",
     "zero_scope_cap": "G3", "zero_ad_limit": "G4", "zero_capacity": "G4", "over_capacity": "G4",
     "booking_does_not_fit": "G4",
-    "creative_failed": "G16", "creative_unverified": "G16", "non_positive_net_value": "G16",
+    "creative_failed": "G16", "creative_unverified": "G16", "rule_unread": "G16", "non_positive_net_value": "G16",
 }
 
 

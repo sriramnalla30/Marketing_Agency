@@ -143,6 +143,19 @@ def _in_words(plan: Plan, payload: dict) -> Plan:
                    extra_refs=tuple({**r, "detail": plain(r["detail"])} for r in plan.extra_refs))
 
 
+def _removed(before: Plan, after: Plan) -> list[str]:
+    """What _without_invented took out, so that the trace still shows it."""
+    kept = set(_texts(after))
+    return [f"removed, it states a number nobody computed: {text}" for text in _texts(before)
+            if text and text not in kept]
+
+
+def _unreadable_creative(raw: dict) -> list[str]:
+    listed = raw.get("creative_recommendations")
+    fine = listed is None or (isinstance(listed, list) and all(isinstance(item, dict) for item in listed))
+    return [] if fine else ["creative suggestions that were not objects were dropped"]
+
+
 def review(payload: dict, constraints: Constraints, client, *, usage: list) -> Review:
     prompt, version = prompts.load("planner")
     repair, repair_version = prompts.load("repair")
@@ -164,6 +177,7 @@ def review(payload: dict, constraints: Constraints, client, *, usage: list) -> R
         plan = parse_plan(raw)
         problems = _problems(plan, payload, constraints)
         if not problems:
+            warnings += _unreadable_creative(raw)
             return Review(_in_words(plan, payload), stage, tuple(seen), tuple(warnings))
         seen += problems
         listed = json.dumps([{k: v for k, v in asdict(p).items() if v} for p in problems], ensure_ascii=False)
@@ -173,8 +187,10 @@ def review(payload: dict, constraints: Constraints, client, *, usage: list) -> R
     if plan is not None and blocked_violations(constraints, plan.fund):
         plan = None  # it still asks for what may not be funded: the draft stands
     if plan is not None:
-        plan = _without_invented(plan, payload)
-        if _unpaid(plan, constraints):
-            plan = replace(plan, rationale="")  # it may speak of bookings that are not made
+        whole, plan = plan, _without_invented(plan, payload)
+        warnings += _removed(whole, plan)
+        if _unpaid(plan, constraints) and plan.rationale:
+            warnings.append(f"removed, it may speak of bookings that are not made: {plan.rationale}")
+            plan = replace(plan, rationale="")
         plan = _in_words(plan, payload)
     return Review(plan, "fallback", tuple(seen), tuple(warnings))

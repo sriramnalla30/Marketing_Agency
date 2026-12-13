@@ -95,4 +95,6 @@ def _sentence(slot: _Slot, available: float, deadline, fields: dict) -> str:
         if deadline:
             text += (f", within the {deadline} deadline" if fields.get("fits_deadline")
                      else f", after the {deadline} deadline")
+    elif deadline:
+        text += f"; whether results would arrive by the {deadline} deadline could not be checked"
     return text + "."

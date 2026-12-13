@@ -7,7 +7,8 @@ from ..data.store import id_number
 from ..metrics.types import MetricBundle, Result
 from ..output.rationale import dollars
 
-NOT_RANDOM = re.compile(r"\bnot (?:been )?randomi|\bnon-?randomi", re.IGNORECASE)
+NOT_RANDOM = re.compile(r"\b(?:no|not|without|never|non)\b[\s-]*(?:\w+\s+){0,2}randomi"
+                        r"|randomi[sz]\w*\s+(?:\w+\s+){0,2}(?:failed|broke|was not|were not)", re.IGNORECASE)
 SENTENCES = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -54,27 +55,34 @@ def _arm_sentence(arm, records: dict, request: dict) -> str:
 
 
 def _differences(dossier: dict, arms: list, records: dict) -> list:
-    """What actually differs between the arms' first deliveries, read from the ad catalogue and the reports."""
+    """What differs between the arms, taken over every delivery of each, from the ad catalogue and the reports."""
     ads = {a["ad_id"]: a for a in [*dossier["peer"]["ads"], *dossier["referenced"]["ads"], *dossier["ads"]]}
-    firsts = [records.get(a.delivery_ids[0]) for a in arms if a.delivery_ids]
-    if len(firsts) < 2 or any(d is None or d["ad_id"] not in ads for d in firsts):
+    sides = [[records.get(i) for i in a.delivery_ids] for a in arms if a.delivery_ids]
+    if len(sides) < 2 or any(d is None or d["ad_id"] not in ads for side in sides for d in side):
         return []
-    found = []
-    for field, label in (("ad_copy", "ad copy"), ("cta", "call to action")):
-        if len({ads[d["ad_id"]][field] for d in firsts}) > 1:
-            found.append(label)
-    formats = [ads[d["ad_id"]]["media_type"] or "text only" for d in firsts]
+
+    def differs(value) -> bool:
+        return len({frozenset(value(d) for d in side) for side in sides}) > 1
+
+    def of_ad(field):
+        return lambda d: ads[d["ad_id"]][field]
+
+    found = [label for field, label in (("ad_copy", "ad copy"), ("cta", "call to action")) if differs(of_ad(field))]
+    formats = [" and ".join(sorted({ads[d["ad_id"]]["media_type"] or "text only" for d in side})) for side in sides]
     if len(set(formats)) > 1:
         found.append(f"creative format ({' vs '.join(formats)})")
-    elif len({ads[d["ad_id"]]["media_path"] for d in firsts}) > 1:
+    elif differs(of_ad("media_path")):
         found.append("creative file")
-    played = [", ".join(f"{s['segment_start_ms'] / 1000:g}-{s['segment_end_ms'] / 1000:g}s" for s in d["video_segments"])
-              for d in firsts]
-    if len({ads[d["ad_id"]]["media_path"] for d in firsts}) == 1 and len(set(played)) > 1:
+    windows = [sorted({(s["segment_start_ms"], s["segment_end_ms"]) for d in side for s in d["video_segments"]})
+               for side in sides]
+    played = [", ".join(f"{start / 1000:g}-{end / 1000:g}s" for start, end in side) for side in windows]
+    if len({ads[d["ad_id"]]["media_path"] for side in sides for d in side}) == 1 and len(set(played)) > 1:
         found.append(f"section of the video played ({' vs '.join(p or 'none' for p in played)})")
-    if len({d["spend_usd"] for d in firsts}) > 1:
+    totals = {None if any(d["spend_usd"] is None for d in side) else round(sum(d["spend_usd"] for d in side), 2)
+              for side in sides}
+    if len(totals) > 1:
         found.append("spend")
-    if len({d["scope_id"] for d in firsts}) > 1:
+    if differs(lambda d: d["scope_id"]):
         found.append("placement scope")
     return found
 

@@ -15,7 +15,9 @@ PHRASES = {
     "over_capacity": "the booking would exceed the remaining capacity",
     "creative_failed": "the creative does not meet the booking note",
     "creative_unverified": "the booking note's creative condition could not be verified",
+    "rule_unread": "a rule in its booking note could not be verified",
 }
+UNVERIFIED = {"creative_unverified", "rule_unread"}
 SHOWN = 4
 
 
@@ -53,6 +55,16 @@ def withheld_sentence(bundle: MetricBundle, constraints: Constraints) -> str:
     return f"Withheld: {'; '.join(parts)}{extra}."
 
 
+def unverified_sentence(constraints: Constraints) -> str:
+    """Placements held back only because something could not be checked. Code says so whatever the model wrote."""
+    held = [o for o in constraints.options if o.blocked and set(o.blocked) <= UNVERIFIED]
+    parts = [f"{o.ad_id} in {o.scope_id} ({PHRASES[o.blocked[0]]})" for o in held[:SHOWN]]
+    if not parts:
+        return ""
+    extra = f" and {len(held) - SHOWN} more" if len(held) > SHOWN else ""
+    return f"Not funded pending verification: {'; '.join(parts)}{extra}."
+
+
 def compose(allocations: list, constraints: Constraints, bundle: MetricBundle, model_text: str) -> str:
-    return " ".join(part for part in (decision_sentence(allocations, constraints),
-                                      model_text or withheld_sentence(bundle, constraints)) if part)
+    said = (model_text, unverified_sentence(constraints)) if model_text else (withheld_sentence(bundle, constraints),)
+    return " ".join(part for part in (decision_sentence(allocations, constraints), *said) if part)

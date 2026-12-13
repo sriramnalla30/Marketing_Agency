@@ -23,6 +23,9 @@ from .guards import check
 from .payload import build_payload
 from .planner import review
 
+NOT_PRICED = "No price for the test could be established, so its cost was not checked."
+NOT_DESIGNED = "No follow-up test design was produced."
+
 
 @dataclass(frozen=True)
 class CaseResult:
@@ -67,13 +70,14 @@ def run_case(store, case_id: str, client, *, media=None) -> CaseResult:
     terms = binding_terms(reading.terms)
 
     # A booking note's creative condition is only worth checking where nothing else withholds the placement.
-    unchecked = [(o.ad_id, o.scope_id) for o in constrain(bundle, request, reading.binding, terms).options
+    unchecked = [(o.ad_id, o.scope_id)
+                 for o in constrain(bundle, request, reading.binding, terms, unread=reading.unread).options
                  if o.blocked == ("creative_unverified",)]
     conditions, checks = check_conditions(dossier, unchecked, terms, media, client, usage=usage)
-    constraints = constrain(bundle, request, reading.binding, terms, conditions)
+    constraints = constrain(bundle, request, reading.binding, terms, conditions, reading.unread)
     draft = fill(constraints)
 
-    test_wanted, no_test = test_gate(terms, bundle, spec.test_wanted)
+    test_wanted, no_test = test_gate(terms, bundle, spec.test_wanted, reading.unread)
     creative_wanted = spec.creative_wanted or test_wanted
     compared = facts(dossier, bundle) if comparisons_wanted(dossier, spec.comparison_wanted, test_wanted) else []
     described, media_warnings = [], []
@@ -94,6 +98,10 @@ def run_case(store, case_id: str, client, *, media=None) -> CaseResult:
     reviewed = review(payload, constraints, client, usage=usage)
     plan, stage = reviewed.plan, reviewed.stage
     warnings = [*reviewed.warnings, *media_warnings]
+    warnings += [f"a {u['kind']} rule of {u['source_id']} was refused and never read: {u['reason']}"
+                 for u in reading.unread]
+    warnings += [f"creative condition of {c['ad_id']} in {c['scope_id']} is unverified: "
+                 f"{c['evidence'] or 'no verdict was given'}" for c in checks if c["meets"] is None]
     missing = unvalued(bundle, request, values)
     if missing:
         warnings.append(f"no value per outcome is written for {', '.join(missing)}")
@@ -113,8 +121,15 @@ def run_case(store, case_id: str, client, *, media=None) -> CaseResult:
         proposed = proposed_comparison(test, request, cost.fields if cost else {}) if test else None
         if proposed:
             comparisons.append(proposed)
-        cost_sentence = cost.sentence if cost else ""
-    creative = recommendations(plan.creative, dossier, bundle) if plan and creative_wanted else []
+            cost_sentence = cost.sentence if cost else NOT_PRICED
+        else:  # say so: a price on its own would read as a proposal that is not there
+            warnings.append("a test was wanted but no usable test design came back")
+            cost_sentence = " ".join(part for part in (NOT_DESIGNED, cost.sentence if cost else "") if part)
+    dropped: list = []
+    creative = recommendations(plan.creative, dossier, bundle, dropped) if plan and creative_wanted else []
+    warnings += dropped
+    if creative_wanted and not creative:
+        warnings.append("a creative change was wanted and none was usable")
 
     metrics = decision_metrics(bundle, value_sources)
     cited = [i for item in creative for i in (item["ad_variant_id"], item.get("source_id")) if i]

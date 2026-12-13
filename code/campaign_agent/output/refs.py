@@ -52,9 +52,11 @@ def evidence_refs(dossier: dict, bundle: MetricBundle, terms, comparisons: list,
 
     ads = {a["ad_id"]: a for a in [*dossier["peer"]["ads"], *dossier["referenced"]["ads"], *dossier["ads"]]}
     segments = {s.segment_report_id: s for s in bundle.segments}
+    tests = {t["comparison_id"] for t in dossier["ab_tests"]}
     for source_id in cited:
         if source_id in ads:
-            add(source_id, f"Ad copy: {ads[source_id]['ad_copy']}")
+            copy = ads[source_id]["ad_copy"]
+            add(source_id, f"Ad copy: {copy}" if copy else "Ad creative with no copy recorded.")
         elif source_id in segments:
             s = segments[source_id]
             add(source_id, f"{s.timestamp} in {s.delivery_id}: {s.starts} starts, {s.cta_clicks} CTA clicks.")
@@ -63,6 +65,13 @@ def evidence_refs(dossier: dict, bundle: MetricBundle, terms, comparisons: list,
             _cite_delivery(add, records, source_id)
         elif source_id in notes:
             add(source_id, f"Booking note: {notes[source_id]}")
+        elif source_id in records:  # an outcome or secondary report
+            row = records[source_id]
+            ran = records[row["delivery_id"]]
+            label = f"{ran['ad_id']} in {ran['scope_id']}"
+            add(source_id, _outcome(label, row) if "event" in row else _secondary(label, row))
+        elif source_id in tests:
+            add(source_id, "Completed comparison.")
 
     # The planner's own references: a record it was shown, never a field name or an invented ID.
     known = {dossier["case_id"], *records, *ads, *segments, *notes,

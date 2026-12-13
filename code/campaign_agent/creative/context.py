@@ -4,8 +4,10 @@ from __future__ import annotations
 from ..metrics.types import MetricBundle
 
 
-def test_gate(terms, bundle: MetricBundle, wanted: bool) -> tuple[bool, str]:
+def test_gate(terms, bundle: MetricBundle, wanted: bool, unread=()) -> tuple[bool, str]:
     """(is a test wanted, why none is allowed). A note may allow one only while an ad's count is a settled zero."""
+    if any(u["kind"] == "conditional_test" for u in unread):
+        return False, "No follow-up test: a condition on it could not be verified."
     for term in terms:
         if term.kind != "conditional_test":
             continue
