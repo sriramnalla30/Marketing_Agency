@@ -68,7 +68,7 @@ def test_runs_from_a_copy_of_code_without_repository_layout(tmp_path, dataset_di
 
     ok = run("--dataset-dir", str(dataset_dir), "--dry-run", "--limit", "1")
     assert ok.returncode == 0, ok.stderr
-    assert (copy / "runs" / "marketing_requests-dry" / "output.csv").is_file()
+    assert (copy / "runs" / "marketing_requests-part-dry" / "output.csv").is_file()
 
     live = run("--dataset-dir", str(dataset_dir))  # the copy holds no .env and the suite is offline
     assert live.returncode == 2 and not (copy.parent / "output.csv").exists()

@@ -20,7 +20,7 @@ from evaluation.contract import HEADER
 from . import prompts
 from .config import CODE_DIR
 from .data.dossier import build_dossier, strip_audit
-from .llm.client import FatalLLMError
+from .llm.client import FatalLLMError, LLMError
 from .metrics.engine import compute
 from .output.assemble import build_row, decision_metrics
 from .output.refs import evidence_refs
@@ -37,10 +37,35 @@ class RunResult:
     summary: dict
 
 
+class _Noting:
+    """The model client of one case; remembers which of its calls got no usable answer."""
+
+    def __init__(self, client):
+        self._client, self.settings, self.failed = client, client.settings, []
+
+    def chat_json(self, purpose: str, messages: list, **options) -> dict:
+        try:
+            return self._client.chat_json(purpose, messages, **options)
+        except FatalLLMError:
+            raise
+        except LLMError:
+            self.failed.append(purpose)
+            raise
+
+
+def _digest(folder: Path, patterns: tuple) -> str:
+    """One hash over the names and contents of the files that match."""
+    total = hashlib.sha256()
+    for path in sorted(p for pattern in patterns for p in folder.glob(pattern) if p.is_file()):
+        total.update(path.relative_to(folder).as_posix().encode("utf-8") + b"\0")
+        total.update(hashlib.sha256(path.read_bytes()).digest())
+    return total.hexdigest()
+
+
 def _scrubber(store, key: str):
     """Removes the key and local paths from whatever a trace is about to hold."""
     places = ((store.dataset_dir, "<dataset>"), (CODE_DIR.parent, "<repo>"), (Path.home(), "<home>"))
-    known = [(text, name) for path, name in places
+    known = [(text, name) for path, name in places if path != Path(path.anchor)  # "/" would match every slash
              for text in (str(path), str(path).replace("\\", "\\\\"), path.as_posix())]
     known.sort(key=lambda pair: -len(pair[0]))
 
@@ -88,7 +113,7 @@ def _withheld(store, case_id: str, error: Exception, usage: list) -> dict:
     except Exception as second:  # the records themselves are at fault; the row must still be written
         warnings.append(f"decision metrics could not be computed: {type(second).__name__}: {second}")
     rationale = f"Withheld: processing error {type(error).__name__}; nothing is allocated."
-    row = build_row(case_id, request["budget_usd"], [], metrics, [], [], refs, rationale)
+    row = build_row(case_id, request.get("budget_usd") or 0, [], metrics, [], [], refs, rationale)
     return {
         "case_id": case_id, "request": request, "plan_stage": "error",
         "error": {"type": type(error).__name__, "message": str(error), "where": _where(error)},
@@ -103,14 +128,21 @@ def _write_json(path: Path, value: dict) -> None:
     try:
         with os.fdopen(handle, "w", encoding="utf-8", errors="backslashreplace", newline="\n") as stream:
             json.dump(value, stream, ensure_ascii=False, indent=1)
-        os.replace(temporary, path)
+        for pause in (0.1, 0.5, 2.0, None):  # on Windows a file that is being read cannot be replaced
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if pause is None:
+                    raise
+                time.sleep(pause)
     finally:
         Path(temporary).unlink(missing_ok=True)
 
 
 def _saved(path: Path, case_id: str, request: dict, stamp: dict) -> dict | None:
-    """A trace a resumed run may keep: whole, its own, not an error, and made from the same request by the same
-    models and prompts. Anything else is planned again."""
+    """A trace a resumed run may keep: whole, its own, with every model call answered, and made from the same
+    request and dataset by the same code, models and prompts. Anything else is planned again."""
     try:
         trace = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -120,8 +152,9 @@ def _saved(path: Path, case_id: str, request: dict, stamp: dict) -> dict | None:
     row = trace.get("final_row")
     kept = (isinstance(row, dict) and set(row) == set(HEADER) and row.get("case_id") == case_id
             and trace.get("case_id") == case_id and trace.get("plan_stage") != "error"
+            and not trace.get("degraded")
             and trace.get("request") == request and isinstance(trace.get("llm_calls"), list)
-            and all(trace.get(key) == stamp[key] for key in ("models", "prompt_versions")))
+            and all(trace.get(key) == stamp[key] for key in ("models", "prompt_versions", "code", "dataset")))
     return trace if kept else None
 
 
@@ -134,6 +167,8 @@ def _summary(traces: list, resumed: int, seconds: float, stamp: dict) -> dict:
         "cases": len(traces), "rows": len(traces), "resumed": resumed,
         "stages": dict(Counter(trace["plan_stage"] for trace in traces)),
         "errors": [trace["case_id"] for trace in traces if trace["plan_stage"] == "error"],
+        "degraded": [trace["case_id"] for trace in traces if trace.get("degraded")],
+        "degraded_calls": dict(Counter(purpose for trace in traces for purpose in trace.get("degraded", []))),
         "calls": len(calls),
         "calls_by_purpose": dict(Counter(c["purpose"] for c in calls)),
         "calls_by_model": dict(Counter(c["model"] for c in calls)),
@@ -163,19 +198,27 @@ def run(store, case_ids: list, client, *, run_dir: Path, media=None, resume: boo
         "run_id": run_dir.name,
         "models": {"text": settings.model_text, "vision": settings.model_vision, "escalate": settings.model_escalate},
         "prompt_versions": {name: f"{name}.v{number}" for name, number in prompts.VERSIONS.items()},
+        "code": _digest(CODE_DIR, ("campaign_agent/**/*.py", "prompts/*.txt")),
+        "dataset": _digest(store.dataset_dir, ("*.sqlite", "*.csv", "campaign_briefs/*.md")),
     }
+    # Nothing from an earlier run may pass for this one, whether this one finishes or not.
+    (run_dir / "summary.json").unlink(missing_ok=True)
+    if not resume:
+        for case_id in case_ids:
+            (cases_dir / f"{case_id}.json").unlink(missing_ok=True)
     scrub = _scrubber(store, settings.api_key)
     stop = threading.Event()
 
     def plan_case(case_id: str) -> dict:
-        begun, usage = time.monotonic(), []
+        begun, usage, noting = time.monotonic(), [], _Noting(client)
         try:
-            trace = run_case(store, case_id, client, media=media, usage=usage).trace
+            trace = run_case(store, case_id, noting, media=media, usage=usage).trace
         except FatalLLMError:
             raise
         except Exception as error:  # one broken case must not cost the other rows
             trace = _withheld(store, case_id, error, usage)
         trace.update(stamp)
+        trace["degraded"] = noting.failed
         trace["timings_ms"] = {"total": int((time.monotonic() - begun) * 1000)}
         table = json.dumps(trace["placements"], sort_keys=True, ensure_ascii=True)
         trace["candidate_table_digest"] = hashlib.sha256(table.encode("ascii")).hexdigest()
@@ -196,7 +239,10 @@ def run(store, case_ids: list, client, *, run_dir: Path, media=None, resume: boo
     done: dict = {}
     if resume:
         for case_id in case_ids:
-            request = strip_audit(build_dossier(store, case_id))["request"]
+            try:
+                request = strip_audit(build_dossier(store, case_id))["request"]
+            except Exception:  # planned again, where the failure is recorded and the case withheld
+                continue
             saved = _saved(cases_dir / f"{case_id}.json", case_id, request, stamp)
             if saved:
                 done[case_id] = saved

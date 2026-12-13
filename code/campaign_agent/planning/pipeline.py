@@ -11,6 +11,7 @@ from ..creative.recommend import recommendations
 from ..creative.test_cost import feasibility
 from ..creative.vision import check_conditions, describe_media
 from ..data.dossier import build_dossier, strip_audit
+from ..llm.client import LLMError
 from ..metrics.engine import compute
 from ..metrics.types import Overrides
 from ..output.assemble import build_row, decision_metrics
@@ -65,6 +66,8 @@ def run_case(store, case_id: str, client, *, media=None, usage: list | None = No
     request = dossier["request"]
 
     reading = extract(dossier, client, usage=usage)
+    if reading.never_read:  # planning without the booking rules could fund what they forbid
+        raise LLMError("the booking rules were never read: neither reply listed any terms")
     spec = reading.spec
     values, value_sources = stated_values(reading.terms, request)
     bundle = compute(dossier, Overrides(values))
@@ -99,6 +102,7 @@ def run_case(store, case_id: str, client, *, media=None, usage: list | None = No
     reviewed = review(payload, constraints, client, usage=usage)
     plan, stage = reviewed.plan, reviewed.stage
     warnings = [*reviewed.warnings, *media_warnings]
+    warnings += [f"reading the request: {r['reason']}" for r in reading.rejected if r.get("term") is None]
     warnings += [f"a {u['kind']} rule of {u['source_id']} was refused and never read: {u['reason']}"
                  for u in reading.unread]
     warnings += [f"creative condition of {c['ad_id']} in {c['scope_id']} is unverified: "

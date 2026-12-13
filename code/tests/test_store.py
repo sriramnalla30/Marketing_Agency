@@ -269,6 +269,7 @@ def test_every_public_method_records_its_call(store):
         "scopes_for_case": lambda t: store.scopes_for_case("case_01", trace=t),
         "ad": lambda t: store.ad("ad_12", trace=t),
         "ads_for_campaign": lambda t: store.ads_for_campaign("campaign_03", trace=t),
+        "missing_media": lambda t: store.missing_media(trace=t),
         "deliveries_for_scopes": lambda t: store.deliveries_for_scopes(["scope_29"], "2026-06-05", trace=t),
         "delivery": lambda t: store.delivery("delivery_01", "2026-06-05", trace=t),
         "outcomes": lambda t: store.outcomes(["delivery_01"], "2026-06-05", trace=t),

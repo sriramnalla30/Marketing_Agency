@@ -170,6 +170,13 @@ class EvidenceStore:
         _trace(trace, "ads_for_campaign", {"campaign_id": campaign_id, "source": source}, [r["ad_id"] for r in rows])
         return [self._with_media(r) for r in rows]
 
+    def missing_media(self, trace: list | None = None) -> list[str]:
+        """Media files the ads name that are not there."""
+        absent = sorted({path for row in self._tables["ads"] for path in self._with_media(row)["media_paths"]
+                         if not (self.dataset_dir / path).is_file()})
+        _trace(trace, "missing_media", {}, absent)
+        return absent
+
     def _with_media(self, row: dict) -> dict:
         paths = [p.strip() for p in (row["media_path"] or "").split("\n") if p.strip()]
         for path in paths:  # these files are later uploaded to a model

@@ -26,6 +26,7 @@ class Reading:
     terms: tuple
     rejected: tuple
     unread: tuple = ()  # restrictive rules that stayed refused
+    never_read: bool = False  # neither reply listed any terms, so no rule of the case is known
 
 
 def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> Reading:
@@ -43,6 +44,7 @@ def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> 
     given = dossier["request"]["outcome_value_usd"] is not None
     refused = [r for r in rejected if r["reason"].startswith(FIXABLE)
                and not (given and isinstance(r["term"], dict) and r["term"].get("kind") == "outcome_value")]
+    never_read = False
     if refused:
         again = [*messages, {"role": "assistant", "content": json.dumps(raw, ensure_ascii=False)},
                  {"role": "user", "content": "Some of your terms were refused. Return the whole JSON object again, with "
@@ -58,10 +60,12 @@ def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> 
         if isinstance(second, list):
             terms, rejected = verify([*(stated or []), *second], dossier)
         else:  # keep what the first answer established, and say that the second one added nothing
+            never_read = stated is None
             rejected = (*rejected, {"term": None, "reason": f"the second attempt failed: {failure or NO_TERMS}"})
 
     spec = parse_spec(raw, dossier)
-    return Reading(spec, _binding(spec, dossier), terms, rejected, unread_rules(rejected, terms, dossier))
+    return Reading(spec, _binding(spec, dossier), terms, rejected, unread_rules(rejected, terms, dossier),
+                   never_read)
 
 
 def _binding(spec: Spec, dossier: dict) -> Spec:
