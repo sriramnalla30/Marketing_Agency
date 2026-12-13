@@ -16,6 +16,8 @@ MAX_WINDOWS = 8  # frames when every played stretch has to be seen
 VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
 DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
 TIMEOUT_S = 60
+LOUDEST = re.compile(r"max_volume: (-?\d+(?:\.\d+)?) dB")
+SILENT_DB = -60.0  # nothing in the track comes above this: it is there and it is silent
 
 
 def tools_missing() -> list[str]:
@@ -68,6 +70,27 @@ class MediaLibrary:
             else:
                 missed.append(f"{name} is beyond the first {max_images} images")
         return found
+
+    def sound(self, paths) -> str | None:
+        """What the ad's video tracks hold: "audible", "silent" or "none" (no audio track). None when there is no
+        video, or one that cannot be measured."""
+        heard = []
+        for relative in paths or []:
+            if not str(relative).lower().endswith(VIDEO_SUFFIXES):
+                continue
+            path = self._resolve(relative)
+            result = self._ffmpeg(["-i", str(path), "-vn", "-af", "volumedetect", "-f", "null", "-"]) if path else None
+            said = result.stderr.decode("utf-8", "replace") if result else ""
+            loudest = LOUDEST.search(said)
+            if loudest:
+                heard.append("silent" if float(loudest.group(1)) <= SILENT_DB else "audible")
+            else:
+                heard.append("none" if "Video:" in said and "Audio:" not in said else None)
+        if "audible" in heard:
+            return "audible"
+        if not heard or None in heard:
+            return None
+        return "silent" if "silent" in heard else "none"
 
     def _resolve(self, relative: str) -> Path | None:
         root = (self.dataset_dir / "media").resolve()

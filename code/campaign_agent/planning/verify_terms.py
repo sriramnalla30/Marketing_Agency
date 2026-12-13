@@ -7,6 +7,9 @@ from datetime import date
 from .spec import client_ads
 from .terms import KINDS, Term
 
+# "the top 76% of its height": how much of the artwork a booking note clears, counted from the top.
+CROP = re.compile(r"\btop (\d{1,2}(?:\.\d+)?)\s?(?:%|percent) of (?:its|the)\b[^.;]{0,60}?"
+                  r"\b(?:height|photo|image|picture|artwork|creative|frame)\b", re.IGNORECASE)
 # A number on its own: digits inside IDs such as ad_09 or dates such as 2026-12-15 do not count.
 NUMBER = re.compile(r"(?<![\w.\-])\$?(\d[\d,]*(?:\.\d+)?)(?!\w|-\d|[.,]\d)")
 WORDS = {word: n for n, word in enumerate(
@@ -175,6 +178,11 @@ def _check(raw, dossier: dict, known: dict) -> Term:
     if kind == "test_option" and not priced and (not dated or set(fields) - set(SCHEDULE_FIELDS)):
         raise Rejected("a test option needs arm_price_usd or total_usd")
     keep = fields.get("keep_top_pct")
+    stated_crop = CROP.search(quote) if kind == "creative_condition" and keep is None else None
+    if stated_crop:  # the reading left the field out; the picture must still be cut before anyone looks at it
+        keep = float(stated_crop.group(1))
+        keep = int(keep) if keep.is_integer() else keep
+        fields = {**fields, "keep_top_pct": keep}
     if keep is not None and not (_is_number(keep) and 0 < keep < 100):
         raise Rejected("keep_top_pct must be a number between 0 and 100")
 

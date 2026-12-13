@@ -12,12 +12,13 @@ CHECK_IMAGES = 10  # a condition is judged on every image of the ad
 WRONG_SHAPE = "the reply listed its requirements in the wrong shape"
 
 
-def _ask(client, purpose: str, prompt_name: str, payload: dict, shots: list, usage: list) -> dict:
+def _ask(client, purpose: str, prompt_name: str, payload: dict, shots: list, usage: list,
+         max_tokens: int = 600) -> dict:
     prompt, version = prompts.load(prompt_name)
     messages = [{"role": "system", "content": prompt},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))}]
     return client.chat_json(purpose, messages, usage=usage, model=client.settings.model_vision, prompt_version=version,
-                            images=[data for _, data in shots] or None, max_tokens=600)
+                            images=[data for _, data in shots] or None, max_tokens=max_tokens)
 
 
 def _verdict(reply: dict) -> tuple[bool | None, str]:
@@ -47,10 +48,46 @@ def _ads(dossier: dict) -> dict:
     return {a["ad_id"]: a for a in [*dossier["peer"]["ads"], *dossier["referenced"]["ads"], *dossier["ads"]]}
 
 
+def _joint_look(records: list, looked: dict, client, usage: list) -> None:
+    """A booking note usually tells the versions that share a placement apart, and that is easier to read with all
+    of them in view. So when judging each alone passed all of them or none, they are looked at together once."""
+    by_scope: dict = {}
+    for record in records:
+        if (record["ad_id"], record["scope_id"]) in looked:
+            by_scope.setdefault(record["scope_id"], []).append(record)
+    for group in by_scope.values():
+        if len(group) < 2 or 0 < sum(r["meets"] is True for r in group) < len(group):
+            continue
+        versions, shots = [], []
+        for record in group:
+            payload, own = looked[(record["ad_id"], record["scope_id"])]
+            numbers = list(range(len(shots) + 1, len(shots) + len(own) + 1))
+            versions.append({"ad_id": record["ad_id"], **payload, "image_numbers": numbers})
+            shots += own
+        try:
+            reply = _ask(client, "media_pair", "media_pair", {"versions": versions}, shots, usage, max_tokens=800)
+        except FatalLLMError:
+            raise
+        except LLMError:  # the separate verdicts stand; the failed call is recorded by the run
+            continue
+        listed = reply.get("ads")
+        said = {a.get("ad_id"): a for a in listed if isinstance(a, dict) and isinstance(a.get("meets"), bool)} \
+            if isinstance(listed, list) else {}
+        if not all(r["ad_id"] in said for r in group):
+            continue
+        for record in group:
+            answer = said[record["ad_id"]]
+            unseen = answer["meets"] and record["missed"]
+            record["separately"] = record["meets"]
+            record["meets"] = None if unseen else answer["meets"]
+            record["evidence"] = f"part of the media was not seen: {'; '.join(record['missed'])}" if unseen \
+                else str(answer.get("evidence") or "")
+
+
 def check_conditions(dossier: dict, pairs, terms, library, client, *, usage: list) -> tuple[dict, list]:
     """({(ad_id, scope_id): True | False | None}, one record per check). Unknown keeps the pair withheld."""
     notes = {g["current"]["limit_id"]: g["current"]["reason"] for g in dossier["ad_limits"]}
-    ads, conditions, records = _ads(dossier), {}, []
+    ads, records, looked = _ads(dossier), [], {}
     for ad_id, scope_id in pairs:
         rules = conditions_for(terms, ad_id, scope_id)
         if not rules or ad_id not in ads:
@@ -68,13 +105,18 @@ def check_conditions(dossier: dict, pairs, terms, library, client, *, usage: lis
         elif ad["media_paths"] and not shots:
             record["evidence"] = "the media file could not be read"
         else:
-            payload = {"condition": condition, "copy": ad["ad_copy"], "cta": ad["cta"], "media": ad["media_type"],
+            payload = {"condition": condition, "copy": ad["ad_copy"], "cta": ad["cta"],
+                       "media": ad["media_type"] or "no image or video: copy and button only",
                        "frames": record["frames"]}
+            sound = library.sound(ad["media_paths"]) if ad["media_type"] == "video" and library else None
+            if sound:
+                payload["sound"] = record["sound"] = sound
             if ad["media_type"] == "image":
                 payload["image_count"] = len(ad["media_paths"])
             if keep:
                 payload["render"] = f"top {keep:g}% of the image"
             try:
+                looked[(ad_id, scope_id)] = (payload, shots)
                 reply = _ask(client, "media_check", "media_check", payload, shots, usage)
             except FatalLLMError:
                 raise
@@ -86,9 +128,9 @@ def check_conditions(dossier: dict, pairs, terms, library, client, *, usage: lis
                 if record["meets"] is True and missed:
                     record["meets"] = None
                     record["evidence"] = f"part of the media was not seen: {'; '.join(missed)}"
-        conditions[(ad_id, scope_id)] = record["meets"]
         records.append(record)
-    return conditions, records
+    _joint_look(records, looked, client, usage)
+    return {(r["ad_id"], r["scope_id"]): r["meets"] for r in records}, records
 
 
 def describe_media(dossier: dict, ad_ids, library, client, *, usage: list) -> tuple[list, list]:

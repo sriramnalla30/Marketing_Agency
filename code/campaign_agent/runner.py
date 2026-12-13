@@ -26,7 +26,7 @@ from .output.assemble import build_row, decision_metrics
 from .output.refs import evidence_refs
 from .planning.pipeline import run_case
 
-VISION_PURPOSES = ("media_check", "media_describe")
+VISION_PURPOSES = ("media_check", "media_describe", "media_pair")
 # A drive path, or a rooted path of two or more parts. "and/or" and "openai/model" are neither.
 ABSOLUTE = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/][^\s'\"]*|(?<![^\s'\"(=])/(?:[\w.\-]+/)+[\w.\-]*")
 

@@ -286,7 +286,8 @@ def test_a_cleared_crop_is_what_the_media_check_sees(store, library):
         return {"meets": True, "evidence": "no address in the render", "shows": "a parlour"}
 
     result, _ = run(store, "case_52", {"terms": terms}, accept, library, vision)
-    assert seen and all(p["render"] == "top 76% of the image" for p in seen)
+    single = [p for p in seen if "versions" not in p]  # the joint look repeats them per version
+    assert single and all(p["render"] == "top 76% of the image" for p in single)
     assert funded(result) and all(c["meets"] is True for c in result.trace["media_checks"])
 
 
@@ -300,7 +301,7 @@ def test_the_media_check_is_told_how_many_images_the_ad_has(store, library):
         return {"meets": False, "evidence": "several images", "shows": "a case"}
 
     run(store, "case_188", {"terms": [term]}, accept, library, vision)
-    assert {p.get("image_count") for p in seen} == {8, 1}  # a single image is stated too, not left to guess
+    assert {p.get("image_count") for p in seen if "versions" not in p} == {8, 1}  # a single image is stated too, not left to guess
 
 
 SLOT_ROWS = [
