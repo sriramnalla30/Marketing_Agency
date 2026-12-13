@@ -27,7 +27,7 @@ class SnapshotChoice:
     chosen: dict
     rejected: tuple
     tier: str
-    conflict: bool  # a newer report with a different count was set aside
+    conflict: bool  # a report as new or newer, with a different count, was set aside
 
 
 def choose(history: list[dict]) -> SnapshotChoice:
@@ -39,5 +39,5 @@ def choose(history: list[dict]) -> SnapshotChoice:
 
     chosen = max(history, key=lambda r: (-RANK[tier(r)], *age(r)))
     rejected = tuple(r for r in history if r is not chosen)
-    conflict = any(r["reported_on"] > chosen["reported_on"] and r.get("count") != chosen.get("count") for r in rejected)
+    conflict = any(r["reported_on"] >= chosen["reported_on"] and r.get("count") != chosen.get("count") for r in rejected)
     return SnapshotChoice(chosen, rejected, tier(chosen), conflict)

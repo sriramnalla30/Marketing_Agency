@@ -8,12 +8,17 @@ from ..data.store import id_number
 from . import limits, projection, snapshots
 from .types import Arm, Candidate, MetricBundle, Overrides, Primary, Result, Secondary, Segment
 
+OBJECTIVES = ("cost_per_outcome", "net_value", "max_confirmed_outcomes")
+OPERATORS = ("<=", ">=")
 SCOPE_LABEL_FIELDS = ("country", "region", "audience", "platform", "channel", "device", "os", "language", "age_band")
 
 
 def compute(dossier: dict, overrides: Overrides | None = None) -> MetricBundle:
     values = dict((overrides or Overrides()).outcome_value_usd)
     request = dossier["request"]
+    for field, allowed in (("objective", OBJECTIVES), ("secondary_operator", OPERATORS)):
+        if request[field] not in allowed:
+            raise ValueError(f"unknown {field}: {request[field]!r}")
     client_ads = {a["ad_id"] for a in dossier["ads"]
                   if a["ad_source"] == "campaign" and a["campaign_id"] == request["campaign_id"]}
     scopes = {s["scope_id"]: s for s in dossier["scopes"]}
@@ -235,9 +240,15 @@ def _arm(comparison_id, arm_id, rows, deliveries, request, values) -> Arm:
         comparison_id=comparison_id, arm_id=arm_id, arm_ref=f"{comparison_id}/{arm_id}", delivery_ids=ids,
         pooled=reason is None and len(found) > 1, pooling_blocked_reason=reason,
         result=None if reason else result_of(found, request, value), parts=parts,
-        changed_element=rows[0]["changed_element"], held_fixed=rows[0]["held_fixed"],
-        assignment_method=rows[0]["assignment_method"],
+        changed_element=_distinct(rows, "changed_element"), held_fixed=_distinct(rows, "held_fixed"),
+        assignment_method=_distinct(rows, "assignment_method"),
     )
+
+
+def _distinct(rows: list[dict], column: str) -> str | None:
+    """Every different wording among an arm's rows; a later row can carry the caveat."""
+    values = dict.fromkeys(r[column] for r in rows if r[column])
+    return "; ".join(values) or None
 
 
 def _timestamp(milliseconds: int) -> str:

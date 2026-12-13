@@ -191,3 +191,28 @@ def test_new_mutations_break_the_four_things_asked_for(store, dataset_dir, sampl
 def test_self_test_catches_all_fifteen(dataset_dir, capsys):
     assert main(["--self-test", "--dataset-dir", str(dataset_dir)]) == 0
     assert "15/15 mutations caught" in capsys.readouterr().out
+
+
+# ---- a quoted amount must be this ad's value, not just some figure in the text ----
+
+def test_the_requests_own_value_cannot_be_overridden(l4, reference):
+    """case_12 states outcome_value_usd=26; $125 is the budget written in its question."""
+    entry = next(e for e in reference["case_12"] if e["primary"]["value"] is not None)
+    value = round(entry["qualifying_outcomes"] * 125 - entry["spend_usd"], 2)
+    forged = {**entry, "primary": {**entry["primary"], "value": value},
+              "inputs": {"outcome_value_usd": 125, "source_id": "case_12"}}
+    assert error_checks(l4("case_12", [forged])) == {"L4_recompute"}
+
+
+@pytest.mark.parametrize("amount", [25, 125])  # the other ad's value, then the booking budget
+def test_another_amount_in_the_question_is_refused(l4, amount):
+    entry = net_entry("ad_09", "scope_1379", round(24 * amount - 73, 2), "late_gift_fulfillment_rate", 3.61, 6,
+                      (amount, "case_36"))
+    messages = [f.message for f in l4("case_36", [entry]) if f.severity == "error"]
+    assert any("does not state" in m for m in messages)
+
+
+def test_a_booking_price_in_a_limit_reason_is_not_a_value(l4):
+    messages = [f.message for f in l4("case_59", [booked(round(160 * 134.45 - 1024.2, 2), (135, "ad-limit_737"))])
+                if f.severity == "error"]
+    assert any("does not state" in m for m in messages)

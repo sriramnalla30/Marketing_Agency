@@ -338,3 +338,25 @@ def test_segment_with_no_starts_past_one_minute():
                "segment_end_ms": 70500, "playbacks_at_start": 0, "playbacks_at_end": 0, "cta_clicks": 0}
     row = compute(dossier(delivery(segments=[segment]))).segments[0]
     assert (row.cta_per_100_starts, row.timestamp) == (None, "01:05–01:10.5")
+
+
+def test_arm_details_that_differ_between_its_rows_are_all_kept():
+    rows = [{"arm_id": arm, "delivery_id": f"delivery_{n}", "assignment_method": method,
+             "changed_element": f"change {int(arm[-1])}", "held_fixed": "copy"}
+            for arm, n, method in (("arm_01", 1, "random"), ("arm_02", 2, "random"),
+                                   ("arm_02", 3, "Refill delivery, not randomised."))]
+    test = {"comparison_id": "ab-test_01", "reported_on": "2026-01-15", "arms": rows}
+    bundle = compute(dossier(delivery(1), delivery(2, "ad_2"), delivery(3, "ad_2"), tests=[test]))
+    arm = {a.arm_ref: a for a in bundle.arms}["ab-test_01/arm_02"]
+    assert arm.assignment_method == "random; Refill delivery, not randomised."
+    assert arm.changed_element == "change 2"
+
+
+@pytest.mark.parametrize("field, value", [("objective", "max_reach"), ("secondary_operator", "<")])
+def test_an_unknown_rule_is_refused_not_guessed(field, value):
+    with pytest.raises(ValueError, match=field):
+        compute(dossier(delivery(1), **{field: value}))
+
+
+def test_a_disagreement_on_the_same_day_is_flagged():
+    assert choose([outcome(1, 9, "2026-01-09"), outcome(2, 12, "2026-01-09")]).conflict is True

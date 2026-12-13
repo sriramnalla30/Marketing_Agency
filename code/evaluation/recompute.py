@@ -12,7 +12,12 @@ from .contract import TOLERANCE, OutputRow, is_number, scope_id_of
 from .findings import ERROR, WARNING, Finding
 
 CHECKS = ("L4_recompute", "L4b_completeness")
-MONEY = re.compile(r"\$\s?(\d[\d,]*(?:\.\d+)?)")
+# An amount is a value per outcome only when worded as one. Budgets and booking prices are not.
+AMOUNT = r"\$\s?(\d[\d,]*(?:\.\d+)?)"
+WORTH = re.compile(rf"(?:(?:contribution|value|margin|worth)\s+(?:is\s+|of\s+)?{AMOUNT})|(?:{AMOUNT}(?=\s+per\s+(?!arm\b)))",
+                   re.IGNORECASE)
+FOR_AD = re.compile(rf"{AMOUNT}[^$]{{0,80}}?\bfor\s+(ad_\d+)\b")
+AD_ID = re.compile(r"\bad_\d+\b")
 
 
 def check_recompute(store: EvidenceStore, rows: list[OutputRow], requests: list[dict]) -> list[Finding]:
@@ -25,8 +30,13 @@ def check_recompute(store: EvidenceStore, rows: list[OutputRow], requests: list[
     return findings
 
 
-def money_amounts(text: str) -> set[float]:
-    return {float(m.replace(",", "")) for m in MONEY.findall(text or "")}
+def stated_values(text: str, ad_id: str) -> set[float]:
+    """Amounts the text states as this ad's value per outcome."""
+    if len(set(AD_ID.findall(text))) > 1:  # several ads: only "$X ... for ad_N" says whose it is
+        found = [amount for amount, ad in FOR_AD.findall(text) if ad == ad_id]
+    else:
+        found = [first or second for first, second in WORTH.findall(text)]
+    return {float(amount.replace(",", "")) for amount in found}
 
 
 def _history(store: EvidenceStore, case_id: str, request: dict) -> tuple[dict, dict, dict, dict]:
@@ -79,17 +89,17 @@ def _outcome_value(store, request, case_id, ad_id, scope_id, entry) -> tuple[flo
     value, source = inputs.get("outcome_value_usd"), inputs.get("source_id")
     if not is_number(value) or not isinstance(source, str):
         return stated, "inputs need a numeric outcome_value_usd and a source_id"
+    if stated is not None and abs(value - stated) > 1e-9:
+        return stated, f"the request already states a value of ${stated:g}"
     if source == case_id:
         text = request["question"]
     else:
-        record = store.lookup(source)
-        is_own_limit = (source.startswith("ad-limit_") and record is not None and record["ad_id"] == ad_id
-                        and record["scope_id"] == scope_id and record["reported_on"] <= request["as_of"])
-        if not is_own_limit:
+        group = store.ad_limits([scope_id], request["as_of"]).get((scope_id, ad_id))
+        if not group or group["current"]["limit_id"] != source:
             return stated, f"{source} is not a price source for this ad at as_of"
-        text = record["reason"]
-    if not any(abs(amount - value) < 1e-9 for amount in money_amounts(text)):
-        return value, f"{source} does not state ${value:g}"
+        text = group["current"]["reason"]
+    if not any(abs(amount - value) < 1e-9 for amount in stated_values(text, ad_id)):
+        return value, f"{source} does not state ${value:g} as the value for {ad_id}"
     return value, None
 
 
