@@ -1,6 +1,7 @@
 """What the planner reads: compact rows of computed figures. It never gets the store or anything after as_of."""
 from __future__ import annotations
 
+from ..creative.context import peer_ads
 from ..metrics.engine import result_of
 from ..metrics.types import MetricBundle
 from .constrain import Constraints
@@ -36,6 +37,8 @@ def build_payload(dossier: dict, bundle: MetricBundle, reading, constraints: Con
                   "unallocated_usd": round(constraints.budget - sum(a["allocation_usd"] for a in draft), 2)},
         "ads": [{"id": a["ad_id"], "copy": a["ad_copy"], "cta": a["cta"], "media": a["media_type"]}
                 for a in dossier["ads"] if a["ad_id"] in ads],
+        "peer_ads": [{"id": a["ad_id"], "brand": a["brand"], "copy": a["ad_copy"], "cta": a["cta"], "media": a["media_type"]}
+                     for a in peer_ads(dossier)[:PEER_LIMIT]],
         "brief": dossier["brief"]["text"][:BRIEF_LIMIT],
         "upcoming_limits": dossier["upcoming_limits"],
         "peers_context_only": list(bundle.peers[:PEER_LIMIT]),
@@ -43,7 +46,16 @@ def build_payload(dossier: dict, bundle: MetricBundle, reading, constraints: Con
         "conflicting_reports": _conflicts(dossier, bundle),
     }
     payload.update(extras or {})
-    return {key: value for key, value in payload.items() if value not in ([], None)}
+    return _plain_numbers({key: value for key, value in payload.items() if value not in ([], None)})
+
+
+def _plain_numbers(value):
+    """10.0 is shown as 10: the model writes numbers the way it reads them."""
+    if isinstance(value, dict):
+        return {key: _plain_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_numbers(item) for item in value]
+    return int(value) if isinstance(value, float) and value.is_integer() else value
 
 
 def _term(term) -> dict:
@@ -62,13 +74,25 @@ def _metrics(result) -> dict:
     secondary = result.secondary
     block = {"value": secondary.value, "status": secondary.status, "meets_limit": secondary.meets_limit,
              "settles_on": secondary.settles_on, "numerator": secondary.numerator,
-             "denominator": secondary.denominator}
+             "denominator": secondary.denominator, "with_one_more_bad_event": one_more(secondary)}
     return {
         "spend_usd": result.spend_usd, "outcomes": result.outcomes,
         "primary": {"value": result.primary.value, "status": result.primary.status},
         "secondary": {k: v for k, v in block.items() if v is not None},
         "deliveries": list(result.delivery_ids),
     }
+
+
+def one_more(secondary) -> dict | None:
+    """The rate after one more bad event in the same sample: the "what if" a question may ask, worked out by code."""
+    if secondary.numerator is None or not secondary.denominator:
+        return None
+    worse = secondary.numerator + (1 if secondary.operator == "<=" else -1)
+    if not 0 <= worse <= secondary.denominator:
+        return None
+    value = round(100 * worse / secondary.denominator, 2)
+    meets = value <= secondary.limit if secondary.operator == "<=" else value >= secondary.limit
+    return {"value": value, "meets_limit": meets}
 
 
 def _placement(option, candidate) -> dict:

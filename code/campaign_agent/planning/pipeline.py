@@ -5,6 +5,11 @@ import json
 from dataclasses import asdict, dataclass
 
 from .. import prompts
+from ..creative.compare import analyzed_comparisons, facts, proposed_comparison
+from ..creative.context import comparisons_wanted, media_ads, segment_rows, test_gate
+from ..creative.recommend import recommendations
+from ..creative.test_cost import feasibility
+from ..creative.vision import check_conditions, describe_media
 from ..data.dossier import build_dossier, strip_audit
 from ..metrics.engine import compute
 from ..metrics.types import Overrides
@@ -33,27 +38,65 @@ def stated_values(terms, request: dict) -> tuple[dict, dict]:
     return {t.ad_id: t.value for t in found}, {t.ad_id: t.source_id for t in found}
 
 
+def _spent(allocations: list) -> float:
+    return sum(a["allocation_usd"] for a in allocations)
+
+
 def binding_terms(terms) -> list:
     """A creative condition forbids a booking only when a booking note states it."""
     return [t for t in terms if t.kind != "creative_condition" or t.source_id.startswith("ad-limit_")]
 
 
-def run_case(store, case_id: str, client) -> CaseResult:
+def unvalued(bundle, request: dict, values: dict) -> list[str]:
+    """Eligible ads whose net value cannot be worked out because nothing states what an outcome is worth."""
+    if request["outcome_value_usd"] is not None or request["objective"] != "net_value":
+        return []
+    return sorted({c.ad_id for c in bundle.candidates if c.eligible and c.ad_id not in values})
+
+
+def run_case(store, case_id: str, client, *, media=None) -> CaseResult:
+    """`media` is a MediaLibrary; without one no picture or frame is looked at."""
     usage: list = []
     dossier = strip_audit(build_dossier(store, case_id))
     request = dossier["request"]
 
     reading = extract(dossier, client, usage=usage)
+    spec = reading.spec
     values, value_sources = stated_values(reading.terms, request)
     bundle = compute(dossier, Overrides(values))
     terms = binding_terms(reading.terms)
-    constraints = constrain(bundle, request, reading.binding, terms)
+
+    # A booking note's creative condition is only worth checking where nothing else withholds the placement.
+    unchecked = [(o.ad_id, o.scope_id) for o in constrain(bundle, request, reading.binding, terms).options
+                 if o.blocked == ("creative_unverified",)]
+    conditions, checks = check_conditions(dossier, unchecked, terms, media, client, usage=usage)
+    constraints = constrain(bundle, request, reading.binding, terms, conditions)
     draft = fill(constraints)
 
-    payload = build_payload(dossier, bundle, reading, constraints, draft)
+    test_wanted, no_test = test_gate(terms, bundle, spec.test_wanted)
+    creative_wanted = spec.creative_wanted or test_wanted
+    compared = facts(dossier, bundle) if comparisons_wanted(dossier, spec.comparison_wanted, test_wanted) else []
+    described, media_warnings = [], []
+    if spec.needs_vision or spec.creative_wanted:
+        described, media_warnings = describe_media(dossier, media_ads(dossier, bundle), media, client, usage=usage)
+    deadline = reading.binding.result_deadline
+    expected = feasibility(terms, constraints.budget - _spent(draft), 2, deadline, None) if test_wanted else None
+
+    payload = build_payload(dossier, bundle, reading, constraints, draft, {
+        "wanted": {"comparison": spec.comparison_wanted, "proposed_test": test_wanted, "creative": creative_wanted},
+        "comparisons": compared,
+        "segments": segment_rows(bundle) if creative_wanted or spec.needs_vision else [],
+        "media": described,
+        "media_checks": checks,
+        "test_cost": {"label": expected.label, **expected.fields} if expected else None,
+        "test_not_allowed": no_test or None,
+    })
     reviewed = review(payload, constraints, client, usage=usage)
     plan, stage = reviewed.plan, reviewed.stage
-    warnings = list(reviewed.warnings)
+    warnings = [*reviewed.warnings, *media_warnings]
+    missing = unvalued(bundle, request, values)
+    if missing:
+        warnings.append(f"no value per outcome is written for {', '.join(missing)}")
 
     allocations = fill(constraints, list(plan.fund)) if plan else draft
     broken = check(allocations, constraints)
@@ -61,12 +104,24 @@ def run_case(store, case_id: str, client) -> CaseResult:
         warnings += [f"allocation withdrawn: {v.message}" for v in broken]
         allocations, stage = [], "fallback"
 
-    comparisons: list = []
-    creative: list = []
+    comparisons = analyzed_comparisons(dossier, bundle, plan.findings if plan else {}) if compared else []
+    cost_sentence = ""
+    if test_wanted:
+        test = plan.test if plan else None
+        cost = feasibility(terms, constraints.budget - _spent(allocations), len(test["arms"]) if test else 2,
+                           deadline, test["test_option_label"] if test else None)
+        proposed = proposed_comparison(test, request, cost.fields if cost else {}) if test else None
+        if proposed:
+            comparisons.append(proposed)
+        cost_sentence = cost.sentence if cost else ""
+    creative = recommendations(plan.creative, dossier, bundle) if plan and creative_wanted else []
+
     metrics = decision_metrics(bundle, value_sources)
-    refs = evidence_refs(dossier, bundle, terms, comparisons, [], list(plan.extra_refs) if plan else [],
+    cited = [i for item in creative for i in (item["ad_variant_id"], item.get("source_id")) if i]
+    refs = evidence_refs(dossier, bundle, terms, comparisons, cited, list(plan.extra_refs) if plan else [],
                          json.dumps(payload, ensure_ascii=False))
-    rationale = compose(allocations, constraints, bundle, plan.rationale if plan else "")
+    decided = compose(allocations, constraints, bundle, plan.rationale if plan else "")
+    rationale = " ".join(part for part in (decided, no_test, cost_sentence) if part)
     row = build_row(case_id, request["budget_usd"], allocations, metrics, creative, comparisons, refs, rationale)
 
     trace = {
@@ -80,6 +135,9 @@ def run_case(store, case_id: str, client) -> CaseResult:
         "placements": payload.get("placements", []),
         "arms": [asdict(a) for a in bundle.arms],
         "segments": [asdict(s) for s in bundle.segments],
+        "media_checks": checks,
+        "media": described,
+        "test_not_allowed": no_test or None,
         "draft": draft,
         "plan": asdict(plan) if plan else None,
         "plan_stage": stage,

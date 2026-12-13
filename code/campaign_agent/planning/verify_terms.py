@@ -8,7 +8,7 @@ from .spec import client_ads
 from .terms import KINDS, Term
 
 # A number on its own: digits inside IDs such as ad_09 or dates such as 2026-12-15 do not count.
-NUMBER = re.compile(r"(?<![\w.\-])\$?(\d[\d,]*(?:\.\d+)?)(?![\w\-])")
+NUMBER = re.compile(r"(?<![\w.\-])\$?(\d[\d,]*(?:\.\d+)?)(?!\w|-\d|[.,]\d)")
 WORDS = {word: n for n, word in enumerate(
     "one two three four five six seven eight nine ten eleven twelve".split(), start=1)}
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
@@ -17,6 +17,8 @@ AD_MENTION = re.compile(r"\bad_\d+\b")
 QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
 NUMERIC_FIELDS = ("total_usd", "arm_price_usd", "fee_usd", "arms", "min_per_arm", "available_per_arm", "per_day_per_arm",
                   "review_days")
+SLOT_FIELDS = ("label", "start_date", *NUMERIC_FIELDS)  # a test slot's fields, sometimes written beside the term
+SCHEDULE_FIELDS = ("start_date", "review_days")  # a term may give only the dates the slots share
 # Words that date a rule. "starting <day>" is left out: it usually describes the slot being booked.
 DAY = rf"(\d{{4}}-\d{{2}}-\d{{2}}|(?:{'|'.join(MONTHS)})\s+\d{{1,2}})"
 RULE_DATE = re.compile(rf"(?:\beffective(?:\s+(?:on|from))?|\bas of|^\s*from)\s+{DAY}\b", re.IGNORECASE)
@@ -149,6 +151,8 @@ def _check(raw, dossier: dict, known: dict) -> Term:
         scope_id = scope_id if scope_id and scope_id in quote else None
 
     value, count, fields = raw.get("value"), raw.get("count"), raw.get("fields") or {}
+    if kind == "test_option" and isinstance(fields, dict):
+        fields = {**{k: raw[k] for k in SLOT_FIELDS if raw.get(k) is not None}, **fields}
     if value is not None and not (_is_number(value) and value > 0):
         raise Rejected("value must be a number above 0")
     if count is not None and not (type(count) is int and count >= 0):
@@ -162,11 +166,17 @@ def _check(raw, dossier: dict, known: dict) -> Term:
         raise Rejected(f"missing {', '.join(missing)}")
     if kind == "shared_cap" and len(set(ad_ids)) < 2:
         raise Rejected("a shared cap needs two or more ads")
-    if kind == "test_option" and not any(_is_number(fields.get(k)) for k in ("arm_price_usd", "total_usd")):
+    priced = any(_is_number(fields.get(k)) for k in ("arm_price_usd", "total_usd"))
+    dated = any(fields.get(k) is not None for k in SCHEDULE_FIELDS)
+    if kind == "test_option" and not priced and (not dated or set(fields) - {*SCHEDULE_FIELDS, "label"}):
         raise Rejected("a test option needs arm_price_usd or total_usd")
+    keep = fields.get("keep_top_pct")
+    if keep is not None and not (_is_number(keep) and 0 < keep < 100):
+        raise Rejected("keep_top_pct must be a number between 0 and 100")
 
     written = _written_numbers(text)
-    stated = [value, count, *(fields.get(name) for name in NUMERIC_FIELDS)]
+    stated = [value, count, keep, *(fields.get(name) for name in NUMERIC_FIELDS
+                                    if not (name == "arms" and fields.get(name) == 2))]  # an A/B test has two
     for number in stated:
         if number is not None and not (_is_number(number) and float(number) in written):
             raise Rejected(f"the number {number!r} is not written in the source")

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .config import CODE_DIR
 
-VERSIONS = {"spec_terms": 1, "planner": 1, "repair": 1, "media_check": 1}
+VERSIONS = {"spec_terms": 2, "planner": 2, "repair": 1, "media_check": 1, "media_describe": 1}
 
 
 def load(name: str) -> tuple[str, str]:

@@ -1,7 +1,9 @@
 """Evidence references, written by code from the records the numbers came from."""
 from __future__ import annotations
 
-from ..metrics.types import MetricBundle
+import re
+
+from ..metrics.types import MetricBundle, Result
 from .rationale import dollars
 
 
@@ -28,15 +30,7 @@ def evidence_refs(dossier: dict, bundle: MetricBundle, terms, comparisons: list,
 
     for candidate in bundle.reportable():
         pair = f"{candidate.ad_id} in {candidate.scope_id}"
-        for report_id in candidate.result.outcome_report_ids:
-            add(report_id, _outcome(pair, records[report_id]))
-        for report_id in candidate.result.secondary_report_ids:
-            add(report_id, _secondary(pair, records[report_id]))
-        for delivery_id in candidate.result.delivery_ids:
-            delivery = records[delivery_id]
-            spend = delivery["spend_usd"]
-            spent = f"; {dollars(spend)} spent" if spend is not None else ""
-            add(delivery_id, f"{candidate.ad_id} ran in {candidate.scope_id} on {delivery['delivery_date']}{spent}.")
+        _cite_result(add, records, pair, candidate.result)
         if candidate.ad_limit:
             limit = candidate.ad_limit
             cap = limit["max_spend_usd"]
@@ -48,9 +42,15 @@ def evidence_refs(dossier: dict, bundle: MetricBundle, terms, comparisons: list,
         if term.source_id in notes:
             add(term.source_id, f"Booking note: {notes[term.source_id]}")
     for item in comparisons:
-        if item.get("comparison_id"):
-            add(item["comparison_id"], f"Completed comparison of {', '.join(item['arms'])}.")
-    ads = {a["ad_id"]: a for a in dossier["ads"]}
+        if not item.get("comparison_id"):
+            continue
+        add(item["comparison_id"], f"Completed comparison of {', '.join(item['arms'])}.")
+        for arm in bundle.arms:
+            if arm.comparison_id == item["comparison_id"]:
+                for result in [arm.result] if arm.result else arm.parts:
+                    _cite_result(add, records, arm.arm_ref, result)
+
+    ads = {a["ad_id"]: a for a in [*dossier["peer"]["ads"], *dossier["referenced"]["ads"], *dossier["ads"]]}
     segments = {s.segment_report_id: s for s in bundle.segments}
     for source_id in cited:
         if source_id in ads:
@@ -58,16 +58,43 @@ def evidence_refs(dossier: dict, bundle: MetricBundle, terms, comparisons: list,
         elif source_id in segments:
             s = segments[source_id]
             add(source_id, f"{s.timestamp} in {s.delivery_id}: {s.starts} starts, {s.cta_clicks} CTA clicks.")
+            _cite_delivery(add, records, s.delivery_id)
+        elif source_id in records and source_id.startswith("delivery_"):
+            _cite_delivery(add, records, source_id)
+        elif source_id in notes:
+            add(source_id, f"Booking note: {notes[source_id]}")
+
+    # The planner's own references: a record it was shown, never a field name or an invented ID.
+    known = {dossier["case_id"], *records, *ads, *segments, *notes,
+             *(s["scope_id"] for s in dossier["scopes"]), *(t["comparison_id"] for t in dossier["ab_tests"])}
     for item in extra:
-        if f'"{item["source_id"]}"' in shown:  # only IDs the planner was given
-            add(item["source_id"], item["detail"])
+        source_id = item["source_id"]
+        if source_id in known and re.search(rf"(?<![\w-]){re.escape(source_id)}(?![\w-])", shown):
+            add(source_id, item["detail"])
     return [{"source_id": source_id, "detail": detail} for source_id, detail in found.items()]
+
+
+def _cite_delivery(add, records: dict, delivery_id: str) -> None:
+    delivery = records[delivery_id]
+    spend = delivery["spend_usd"]
+    spent = f"; {dollars(spend)} spent" if spend is not None else ""
+    add(delivery_id, f"{delivery['ad_id']} ran in {delivery['scope_id']} on {delivery['delivery_date']}{spent}.")
+
+
+def _cite_result(add, records: dict, label: str, result: Result) -> None:
+    """The reports and deliveries one computed result rests on."""
+    for report_id in result.outcome_report_ids:
+        add(report_id, _outcome(label, records[report_id]))
+    for report_id in result.secondary_report_ids:
+        add(report_id, _secondary(label, records[report_id]))
+    for delivery_id in result.delivery_ids:
+        _cite_delivery(add, records, delivery_id)
 
 
 def _records(dossier: dict) -> dict:
     """Every delivery and report row of the case, by ID."""
     records = {}
-    for delivery in dossier["deliveries"]:
+    for delivery in (*dossier["peer"]["deliveries"], *dossier["referenced"]["deliveries"], *dossier["deliveries"]):
         records[delivery["delivery_id"]] = delivery
         for group in (*delivery["outcomes"].values(), *delivery["secondaries"].values()):
             records.update({row["report_id"]: row for row in group["history"]})

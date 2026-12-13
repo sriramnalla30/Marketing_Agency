@@ -6,9 +6,13 @@ import pytest
 from campaign_agent.data.store import read_csv
 from campaign_agent.llm.client import BackendError, FakeBackend, FatalLLMError, LLMClient
 from campaign_agent.llm.env import load_settings
+from campaign_agent.metrics.types import Secondary
 from campaign_agent.output.writer import write_output
+from campaign_agent.planning.constrain import Constraints, Option
 from campaign_agent.planning.grounding import ungrounded
+from campaign_agent.planning.payload import one_more
 from campaign_agent.planning.pipeline import run_case
+from campaign_agent.planning.planner import review
 from evaluation.main import evaluate
 
 SETTINGS = load_settings(None, {"LLM_MODEL_TEXT": "test/text", "LLM_MODEL_ESCALATE": "test/big"})
@@ -30,6 +34,8 @@ def model(spec, *plans):
         payload = json.loads(messages[1]["content"])
         if messages[0]["content"].startswith("You read one advertising budget request"):
             return spec
+        if messages[0]["content"].startswith("You check one advertisement"):
+            return {"meets": None, "evidence": "", "shows": ""}  # unknown, unless a test says otherwise
         plan = remaining.pop(0) if len(remaining) > 1 else remaining[0]
         return plan(payload) if callable(plan) else plan
 
@@ -144,3 +150,78 @@ def test_grounding_accepts_only_numbers_that_are_in_the_input():
         assert ungrounded([text], payload) == [], text
     assert ungrounded(["$111 and 6.7% by 00:05"], payload) == ["00:05", "111", "6.7"]
     assert ungrounded(["a 2% rate", "$2 more"], payload) == ["2", "2"]
+
+
+# ---- phase 4 review fixes ---------------------------------------------------
+
+@pytest.mark.parametrize("fund", [
+    [{"ad_variant_id": "ad_13", "scope": {"scope_id": "scope_29"}}],
+    [{"ad_id": "ad_12", "scope_id": "scope_110"}, {"ad_id": "ad_13"}],
+    ["ad_13 in scope_29"],
+])
+def test_a_fund_list_in_the_wrong_shape_never_means_fund_less(store, fund):
+    result, _ = run(store, "case_01", {"fund": fund, "rationale": NOTE})
+    assert funded(result) == BOTH and result.trace["plan_stage"] == "fallback"
+    assert "FORMAT" in {v["code"] for v in result.trace["violations"]}
+
+
+def test_a_reference_the_model_adds_is_checked_like_any_other_text(store):
+    extra = [{"source_id": "placements", "detail": "a field name, not a record"},
+             {"source_id": "ad_12", "detail": "Converts 4242 orders."},
+             {"source_id": "ad_13", "detail": "The video ad."}]
+    result, _ = run(store, "case_01", lambda p: accept(p, extra_refs=extra))
+    refs = {r["source_id"]: r["detail"] for r in json.loads(result.row["evidence_refs_json"])}
+    assert "placements" not in refs and "4242" not in json.dumps(refs) and refs["ad_13"] == "The video ad."
+    assert "G14" in {v["code"] for v in result.trace["violations"]}
+
+
+def test_listing_more_than_the_money_covers_is_sent_back_and_the_claim_is_not_repeated(store):
+    everything = {"fund": [{"ad_id": "ad_13", "scope_id": "scope_29"}, {"ad_id": "ad_12", "scope_id": "scope_110"}],
+                  "rationale": "Fund every one of these."}
+    result, backend = run(store, "case_34", everything)  # case_34 has no money at all
+    assert funded(result) == {} and "every one" not in result.row["rationale"]
+    assert result.trace["plan_stage"] == "fallback" and result.trace["violations"]
+
+
+def test_a_missing_value_is_said_out_loud(store):
+    result, _ = run(store, "case_36")
+    assert any("value per outcome" in w for w in result.trace["warnings"])
+
+
+def test_suffixed_and_signed_numbers_are_checked_too():
+    assert ungrounded(["3x better, a -47% change, saving $5k"], {"a": 47}) == ["3x", "5k"]
+    assert ungrounded(["a -47% change"], {"a": 12}) == ["47"]
+    assert ungrounded(["the 7-day window of video-segment_55 in ad_13"], {}) == []
+
+
+def test_ranges_decimals_and_units_are_checked_too():
+    assert ungrounded(["a 40-50% lift, 2.5x better, up 45pp"], {"a": 110}) == ["2.5x", "45pp", "40", "50"]
+    assert ungrounded(["a $40-50 range and a 1,200 reach"], {"a": [40, 50, 1200]}) == []
+
+
+def test_a_listed_pair_that_gets_no_money_is_sent_back_and_the_claim_dropped():
+    options = tuple(Option(f"ad_{n}", f"scope_{n}", 100, None, (), None, None, 1.0) for n in (1, 2))
+    constraints = Constraints(100, True, None, {}, (), options)
+    both = {"fund": [{"ad_id": "ad_1", "scope_id": "scope_1"}, {"ad_id": "ad_2", "scope_id": "scope_2"}],
+            "rationale": "Fund both of these."}
+    client = LLMClient(FakeBackend(lambda *a: both), SETTINGS, sleep=lambda _: None)
+    reviewed = review({}, constraints, client, usage=[])
+    assert reviewed.stage == "fallback" and "NOFIT" in {v.code for v in reviewed.violations}
+    assert reviewed.plan.fund == (("ad_1", "scope_1"), ("ad_2", "scope_2")) and reviewed.plan.rationale == ""
+
+
+def test_an_id_written_with_a_space_and_a_time_written_in_seconds_are_not_inventions():
+    shown = {"ads": ["ad_194"], "at": "00:05.2", "rate": 0.71}
+    assert ungrounded(["ad 194 played 0-5.2 seconds: 0.71 clicks per 100 starts"], shown) == []
+    assert ungrounded(["ad 999 played 6.4 seconds"], shown) == ["999", "6.4"]
+
+
+def test_a_hyphenated_price_is_still_checked():
+    assert ungrounded(["a $99-per-arm floor"], {"a": 25}) == ["99"]
+    assert ungrounded(["the $25-per-arm floor"], {"q": "the $25-per-arm minimum"}) == []
+
+
+@pytest.mark.parametrize("operator, limit, expected", [("<=", 10, (8.0, True)), (">=", 5, (0.0, False))])
+def test_one_more_bad_event_moves_against_the_limit(operator, limit, expected):
+    secondary = Secondary("rate", 4.0, "confirmed", operator, limit, True, 1, 25)
+    assert tuple(one_more(secondary).values()) == expected
