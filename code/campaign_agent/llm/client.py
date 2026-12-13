@@ -94,9 +94,9 @@ class OpenAIBackend:
 
 
 def parse_object(text: str) -> dict | None:
-    """The first JSON object in the reply, or None. A cut-off object is not replaced by one inside it."""
+    """The first JSON object in the reply, or None. Neither a cut-off object nor an array is replaced by its parts."""
     start = text.find("{")
-    if start < 0 or text.lstrip().startswith("["):
+    if start < 0 or text.lstrip().startswith("[") or text[:start].rstrip().endswith("["):
         return None
     try:
         value, _ = json.JSONDecoder().raw_decode(text, start)
@@ -137,17 +137,24 @@ class LLMClient:
         model = model or self.settings.model_text
         key = None
         if self.cache:
-            key = self.cache.key(model, prompt_version, messages, [hashlib.sha256(i).hexdigest() for i in images or []])
+            hashes = [hashlib.sha256(i).hexdigest() for i in images or []]
+            shaping = [self.settings.base_url, self.settings.temperature, max_tokens]
+            key = self.cache.key(model, prompt_version, messages, hashes, shaping)
             hit = self.cache.get(key) if self.read_cache else None
-            if hit and isinstance(hit.get("data"), dict):
-                usage.append(UsageRow(purpose, model, prompt_version, hit["input_tokens"], hit["output_tokens"],
-                                      hit["cost_usd"], 0, True, 1))
+            if hit and isinstance(hit.get("data"), dict) and hit.get("replies"):
+                usage.extend(UsageRow(purpose, model, prompt_version, r["input_tokens"], r["output_tokens"],
+                                      r["cost_usd"], 0, True, n) for n, r in enumerate(hit["replies"], 1))
                 return hit["data"]
         sent = _with_images(messages, images) if images else messages
-        data, row = self._ask(purpose, model, prompt_version, sent, usage, max_tokens)
+        rows: list = []
+        try:
+            data = self._ask(purpose, model, prompt_version, sent, rows, max_tokens)
+        finally:
+            usage.extend(rows)  # a failed call was still paid for
         if self.cache:
-            self.cache.put(key, {"data": data, "input_tokens": row.input_tokens, "output_tokens": row.output_tokens,
-                                 "cost_usd": row.cost_usd})
+            self.cache.put(key, {"data": data, "replies": [
+                {"input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "cost_usd": r.cost_usd}
+                for r in rows]})
         return data
 
     def _ask(self, purpose, model, prompt_version, messages, usage, max_tokens):
@@ -184,9 +191,9 @@ class LLMClient:
             usage.append(row)
             data = parse_object(reply.text)
             if data is not None:
-                if not use_format:
+                if not use_format and effort_allowed:  # dropping the format alone is what made it work
                     self._no_format.add(model)
-                return _clean(data), row
+                return _clean(data)
             unreadable += 1
             if unreadable > 1:
                 raise LLMError("the model did not return a JSON object, twice")

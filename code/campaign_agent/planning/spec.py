@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date
 
 EXPLICIT_ID = re.compile(r"\b(?:delivery|ad|scope)_\d+\b")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -37,6 +38,16 @@ def client_ads(dossier: dict) -> set:
     return {a["ad_id"] for a in dossier["ads"] if a["ad_source"] == "campaign" and a["campaign_id"] == campaign}
 
 
+def _is_date(value: str) -> bool:
+    if not ISO_DATE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _text_list(value) -> bool:
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
@@ -64,7 +75,7 @@ def parse_spec(raw, dossier: dict) -> Spec:
                 bad(name)
     deadline = raw.get("result_deadline")
     if deadline is not None:
-        if isinstance(deadline, str) and ISO_DATE.fullmatch(deadline):
+        if isinstance(deadline, str) and _is_date(deadline):
             fields["result_deadline"] = deadline
         else:
             bad("result_deadline")

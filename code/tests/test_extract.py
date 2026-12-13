@@ -1,4 +1,6 @@
 """Reading a request: one model call, checked by code, asked again once when a quote is refused."""
+import copy
+
 import pytest
 
 from campaign_agent.data.dossier import build_dossier
@@ -42,9 +44,49 @@ def test_the_second_answer_never_drops_what_was_already_accepted(dossier):
 
 def test_only_what_is_written_in_the_question_binds_the_plan(dossier):
     """Filters and counts the model volunteers are advice; they do not forbid anything by themselves."""
-    reading, _, _ = run(dossier, {"max_bookings": 1, "rollout_allowed": False, "ad_exclude": ["ad_09"],
+    reading, _, _ = run(dossier, {"terms": [], "max_bookings": 1, "rollout_allowed": False, "ad_exclude": ["ad_09"],
                                   "scope_include": ["scope_1379"], "min_confirmed_outcomes": 5})
     spec = reading.binding
     assert (spec.max_bookings, spec.min_confirmed_outcomes, spec.rollout_allowed) == (None, None, True)
-    assert (spec.scope_include, spec.ad_exclude) == ((), ("ad_09",))  # ad_09 is named in the question
+    assert (spec.scope_include, spec.ad_exclude) == ((), ())  # naming an ad is not leaving it out
     assert reading.spec.scope_include == ("scope_1379",)  # still shown to the planner
+
+
+# ---- phase 3 review fixes ---------------------------------------------------
+
+def reworded(dossier, question):
+    changed = copy.deepcopy(dossier)
+    changed["request"]["question"] = question
+    return changed
+
+
+def test_a_reply_without_a_terms_list_is_asked_again_and_recorded(dossier):
+    reading, backend, _ = run(dossier, {}, {})
+    assert len(backend.calls) == 2 and "no terms list" in reading.rejected[0]["reason"]
+    reading, backend, _ = run(dossier, {"constraints": []}, {"terms": [GOOD]})
+    assert [t.value for t in reading.terms] == [25] and reading.rejected == ()
+    reading, backend, _ = run(dossier, {"terms": []})
+    assert len(backend.calls) == 1 and reading.rejected == ()
+
+
+def test_a_failed_second_attempt_is_recorded(dossier):
+    reading, _, _ = run(dossier, {"terms": [STITCHED]}, "not json", "not json")
+    assert any(r["reason"].startswith("the second attempt failed") for r in reading.rejected)
+
+
+@pytest.mark.parametrize("question, raw, expected", [
+    ("Contribution is $22 for ad_09. Do not book ad_11.", {"ad_exclude": ["ad_09", "ad_11"]}, {"ad_exclude": ("ad_11",)}),
+    ("Leave ad_09 out of next week.", {"ad_exclude": ["ad_09"]}, {"ad_exclude": ("ad_09",)}),
+    ("Book only ad_11 this week.", {"ad_include": ["ad_11"]}, {"ad_include": ("ad_11",)}),
+    ("Plan a follow-up for ad_11 only if its count is zero.", {"ad_include": ["ad_11"]}, {"ad_include": ()}),
+    ("What should run next week?", {"result_deadline": "2026-12-19"}, {"result_deadline": None}),
+    ("We need the result by December 19.", {"result_deadline": "2026-12-19"}, {"result_deadline": "2026-12-19"}),
+])
+def test_a_restriction_binds_only_when_the_question_words_it(dossier, question, raw, expected):
+    reading, _, _ = run(reworded(dossier, question), {"terms": [], **raw})
+    assert {name: getattr(reading.binding, name) for name in expected} == expected
+
+
+def test_an_impossible_date_is_not_a_deadline(dossier):
+    reading, _, _ = run(dossier, {"terms": [], "result_deadline": "2026-99-99"})
+    assert reading.spec.result_deadline is None

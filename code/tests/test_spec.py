@@ -147,7 +147,9 @@ def test_month_day_dates_and_conflicting_outcome_values(cases):
     early = {**AD_09, "quote": "From December 10 ad_09 is worth $22", "effective_on": "2026-12-10"}
     late = {**AD_09, "quote": "From December 15 ad_09 is worth $25", "value": 25}
     assert [t.value for t in verify([late, early], dossier)[0]] == [25]
-    early, late = ({**t, "effective_on": None} for t in (early, late))
+    undated = asking(cases[36], "For ad_09 an order is worth $22. For ad_09 an order is worth $25.")
+    early, late = ({**t, "effective_on": None, "quote": f"ad_09 an order is worth ${t['value']}"} for t in (early, late))
+    dossier = undated
     accepted, rejected = verify([early, late], dossier)
     assert accepted == () and len(rejected) == 2 and len(verify([early, early], dossier)[0]) == 1
 
@@ -168,3 +170,74 @@ def test_a_test_slot_may_give_one_total_price(cases):
     assert len(verify([term], asking(cases[36], text))[0]) == 1
     wrong = {**term, "fields": {"total_usd": 29}}
     assert verify([wrong], asking(cases[36], text))[0] == ()
+
+
+# ---- phase 3 review fixes ---------------------------------------------------
+
+def test_a_terms_number_must_be_in_its_quote(cases):
+    """$25 is written in the question, but not in the words quoted for ad_09."""
+    assert verify([{**AD_09, "value": 25}], cases[36])[0] == ()
+
+
+@pytest.mark.parametrize("text, term", [
+    ("Contribution is worth $22 per order for ad_09.", {"ad_id": "ad_11", "value": 22, "kind": "outcome_value",
+                                                        "quote": "Contribution is worth $22 per order"}),
+    ("Spend $60 on ad_09 in Boston.", {"ad_id": "ad_11", "value": 60, "kind": "booking_price",
+                                       "quote": "Spend $60 on ad_09 in Boston"}),
+])
+def test_a_price_or_value_stays_with_the_ad_its_sentence_names(cases, text, term):
+    dossier = asking(cases[36], text)
+    assert verify([{"source_id": "case_36", **term}], dossier)[0] == ()
+    right = {"source_id": "case_36", **term, "ad_id": "ad_09"}
+    assert len(verify([right], dossier)[0]) == 1
+
+
+@pytest.mark.parametrize("quote", [".", "at", "o reserva", "$40 of me"])
+def test_a_quote_must_be_whole_words_and_long_enough(cases, quote):
+    term = {"kind": "no_rollout", "source_id": "case_36", "quote": quote}
+    assert verify([term], asking(cases[36], TEXT))[0] == ()
+
+
+@pytest.mark.parametrize("effective_on", ["2025-12-20", None])
+def test_a_rule_dated_after_as_of_never_binds(cases, effective_on):
+    dossier = asking(cases[36], "From December 20 ad_09 is worth $30.")
+    term = {**AD_09, "quote": "ad_09 is worth $30", "value": 30, "effective_on": effective_on}
+    assert verify([term], dossier)[0] == ()
+
+
+def test_the_date_is_read_from_the_sentence_when_the_model_leaves_it_out(cases):
+    accepted, rejected = verify([OLD_CAP, {**NEW_CAP, "effective_on": None}], cases[82])
+    assert [(t.value, t.effective_on) for t in accepted] == [(110, "2026-10-05")]
+    assert len(rejected) == 1 and rejected[0]["term"]["value"] == 133
+
+
+def test_a_stricter_undated_cap_beats_an_older_dated_one_and_the_loser_is_recorded(cases):
+    text = ("The shared cap for ad_135 and ad_136 effective on 2026-09-29 was $133. "
+            "The shared cap for ad_135 and ad_136 is now $110.")
+    old = {**OLD_CAP, "quote": "effective on 2026-09-29 was $133"}
+    new = {**NEW_CAP, "quote": "ad_135 and ad_136 is now $110", "effective_on": None}
+    accepted, rejected = verify([old, new], asking(cases[82], text))
+    assert [t.value for t in accepted] == [110] and [r["term"]["value"] for r in rejected] == [133]
+
+
+def test_a_shared_cap_is_one_rule_whichever_ad_the_model_hangs_it_on(cases):
+    assert [t.value for t in verify([{**OLD_CAP, "ad_id": "ad_135"}, NEW_CAP], cases[82])[0]] == [110]
+
+
+def test_test_slots_are_told_apart_by_their_prices_and_conflicts_are_recorded(cases):
+    text = "Slot one is $19 per arm. Slot two is $25 per arm."
+    dossier = asking(cases[36], text)
+    one, two = ({"kind": "test_option", "source_id": "case_36", "quote": f"Slot {name} is ${usd} per arm",
+                 "fields": {"arm_price_usd": usd}} for name, usd in (("one", 19), ("two", 25)))
+    assert sorted(t.fields["arm_price_usd"] for t in verify([one, two, one], dossier)[0]) == [19, 25]
+    same_label = [{**t, "fields": {**t["fields"], "label": "standard"}} for t in (one, two)]
+    accepted, rejected = verify(same_label, dossier)
+    assert accepted == () and len(rejected) == 2
+
+
+@pytest.mark.parametrize("change", [
+    {"ad_id": ["ad_09"]}, {"scope_id": ["scope_1379"]}, {"ad_ids": [{}]}, {"source_id": ["case_36"]},
+    {"kind": ["outcome_value"]}, {"fields": {"label": ["standard"]}}, {"effective_on": ["2026-12-15"]}])
+def test_wrongly_typed_model_output_is_refused_not_raised(cases, change):
+    accepted, rejected = verify([{**AD_09, **change}], cases[36])
+    assert accepted == () and len(rejected) == 1

@@ -43,7 +43,7 @@ Each term is {"kind", "source_id", "quote", ...fields}.
     per_day_per_arm, start_date, review_days}; give only what the text states. total_usd is one price for the whole
     test. One term for each slot on offer.
   min_media_per_arm: value
-- A date written like "February 22" is in the year of as_of.
+- A date written like "February 22" is in the year that puts it closest to as_of.
 - Do not invent terms. A limit already given as max_spend_usd or remaining_capacity needs no term.
 
 Example. Question: "Book at most one block at its signed amount." Note ad-limit_9 (ad_7, scope_3): "Signed terms

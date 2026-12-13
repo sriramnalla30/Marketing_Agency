@@ -1,6 +1,7 @@
 """LLM layer: settings, model parameters, disk cache, JSON client, usage. No network and no real .env."""
 import base64
 import dataclasses
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -166,3 +167,52 @@ def test_summarise():
         "calls": 2, "cached_calls": 1, "input_tokens": 20, "output_tokens": 8, "cost_usd": 1.0}
     assert summarise([]) == {"calls": 0, "cached_calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0}
     assert summarise([UsageRow(**{**row, "cost_usd": None}, cached=False)])["input_tokens"] == 10
+
+
+# ---- phase 3 review fixes ---------------------------------------------------
+
+@pytest.mark.parametrize("bad", ['Sure:\n```json\n[{"a": 1}, {"a": 2}]\n```', 'Here: [ {"a": 1} ]'])
+def test_an_array_reply_is_not_read_as_its_first_item(bad):
+    client, backend, _ = make_client([bad, {"ok": 1}])
+    assert ask(client) == {"ok": 1} and len(backend.calls) == 2
+
+
+def test_json_mode_is_kept_when_something_else_caused_the_400():
+    client, backend, _ = make_client([BackendError(400, "x"), BackendError(400, "x"), {"a": 1}, {"a": 2}])
+    for _ in range(2):
+        ask(client, model="openai/gpt-6-luna")
+    assert "response_format" in backend.calls[-1][2]
+
+
+def test_a_cached_reply_replays_every_attempt_it_cost(tmp_path):
+    client, _, _ = make_client(["not json", {"ok": 1}], cache=DiskCache(tmp_path))
+    live, replay = [], []
+    assert ask(client, live) == ask(client, replay) == {"ok": 1}
+    assert [(r.input_tokens, r.output_tokens, r.cost_usd) for r in replay] == [
+        (r.input_tokens, r.output_tokens, r.cost_usd) for r in live]
+    assert len(replay) == 2 and all(r.cached for r in replay)
+
+
+@pytest.mark.parametrize("change", [{"temperature": 0.7}, {"base_url": "http://other.invalid/v1"}])
+def test_the_cache_key_covers_what_shapes_a_reply(tmp_path, change):
+    cache = DiskCache(tmp_path)
+    ask(make_client([{"n": 1}], cache=cache)[0])
+    backend = FakeBackend([{"n": 2}])
+    other = LLMClient(backend, Settings(**{**BASE, **PRICED, **change}), cache=cache)
+    assert ask(other) == {"n": 2} and len(backend.calls) == 1
+    backend.replies.append({"n": 3})
+    assert ask(other, max_tokens=99) == {"n": 3}
+
+
+def test_many_threads_may_write_one_cache_entry(tmp_path):
+    cache = DiskCache(tmp_path)
+
+    def work(_):
+        for _ in range(60):
+            cache.put("same", {"x": "y" * 2000})
+            cache.get("same")
+
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(work, range(6)))
+    assert cache.get("same") == {"x": "y" * 2000}
+    assert [p.name for p in tmp_path.iterdir()] == ["same.json"]
