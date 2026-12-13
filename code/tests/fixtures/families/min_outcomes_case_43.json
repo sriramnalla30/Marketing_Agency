@@ -1,0 +1,18 @@
+{
+ "case_id": "case_43",
+ "why": "ad_41 has 20 and ad_42 11, both pass; ad_41 is cheaper and takes the 160",
+ "terms": [
+  {
+   "kind": "min_confirmed_outcomes",
+   "source_id": "case_43",
+   "quote": "Require at least 9 confirmed outcomes before funding",
+   "count": 9
+  }
+ ],
+ "expected": {
+  "allocations": {
+   "ad_41|scope_333": 160
+  },
+  "unallocated": "0"
+ }
+}

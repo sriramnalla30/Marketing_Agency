@@ -38,7 +38,10 @@ def extract(dossier: dict, client, *, usage: list, model: str | None = None) -> 
     if stated is None:  # not the same as an empty list: the rules were never read
         rejected = ({"term": None, "reason": NO_TERMS},)
 
-    refused = [r for r in rejected if r["reason"].startswith(FIXABLE)]
+    # A value the request already gives needs no term, so a refused one is not worth a second call.
+    given = dossier["request"]["outcome_value_usd"] is not None
+    refused = [r for r in rejected if r["reason"].startswith(FIXABLE)
+               and not (given and isinstance(r["term"], dict) and r["term"].get("kind") == "outcome_value")]
     if refused:
         again = [*messages, {"role": "assistant", "content": json.dumps(raw, ensure_ascii=False)},
                  {"role": "user", "content": "Some of your terms were refused. Return the whole JSON object again, with "

@@ -29,7 +29,8 @@ Each term is {"kind", "source_id", "quote", ...fields}.
   rule and, for a price or value, which ad it belongs to. Never paraphrase, shorten or stitch pieces together. For
   "... are $22 per unit for ad_9 and $25 for ad_11", the quote for ad_11 is "$25 for ad_11".
 - Kinds and their fields:
-  outcome_value: ad_id, value (USD per outcome). One term for each ad.
+  outcome_value: ad_id, value (USD per outcome). One term for each ad. Only when request.outcome_value_usd is
+    null: the request fields are not a source and are never quoted.
   booking_price: value (USD the placement must be funded with exactly, all or nothing), ad_id, scope_id if stated
   max_bookings: count (placements to be funded, not test slots)
   shared_cap: ad_ids (array), value (USD), effective_on when the text dates the cap. Report every dated version.

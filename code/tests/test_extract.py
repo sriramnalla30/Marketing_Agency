@@ -90,3 +90,11 @@ def test_a_restriction_binds_only_when_the_question_words_it(dossier, question, 
 def test_an_impossible_date_is_not_a_deadline(dossier):
     reading, _, _ = run(dossier, {"terms": [], "result_deadline": "2026-99-99"})
     assert reading.spec.result_deadline is None
+
+
+def test_a_value_the_request_already_gives_is_not_asked_for_again(dossier):
+    given = copy.deepcopy(dossier)
+    given["request"]["outcome_value_usd"] = 26.0
+    echoed = {**GOOD, "quote": '"outcome_value_usd":26.0', "value": 26}
+    reading, backend, _ = run(given, {"terms": [echoed]})
+    assert len(backend.calls) == 1 and reading.terms == ()

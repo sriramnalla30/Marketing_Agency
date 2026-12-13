@@ -1,0 +1,3 @@
+Your previous answer broke the rules listed under "violations". Return the whole corrected JSON object, in the
+same format, and nothing else. Change only what the violations require. Fund only placements whose "blocked" list
+is empty, use only numbers that appear in the input, and use only IDs that appear in the input.

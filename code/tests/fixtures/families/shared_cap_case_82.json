@@ -1,0 +1,35 @@
+{
+ "case_id": "case_82",
+ "why": "ad_135 (5.09 per review) takes its 72 limit; ad_136 gets 110-72=38; 125-110=15 stays",
+ "terms": [
+  {
+   "kind": "shared_cap",
+   "source_id": "case_82",
+   "quote": "The shared cap published and effective on 2026-09-29 was $133.",
+   "ad_ids": [
+    "ad_135",
+    "ad_136"
+   ],
+   "value": 133,
+   "effective_on": "2026-09-29"
+  },
+  {
+   "kind": "shared_cap",
+   "source_id": "case_82",
+   "quote": "The shared cap published and effective on 2026-10-05 is $110.",
+   "ad_ids": [
+    "ad_135",
+    "ad_136"
+   ],
+   "value": 110,
+   "effective_on": "2026-10-05"
+  }
+ ],
+ "expected": {
+  "allocations": {
+   "ad_135|scope_1381": 72,
+   "ad_136|scope_1382": 38
+  },
+  "unallocated": "15"
+ }
+}

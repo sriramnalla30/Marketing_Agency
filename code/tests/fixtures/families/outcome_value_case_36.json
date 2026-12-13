@@ -1,0 +1,32 @@
+{
+ "case_id": "case_36",
+ "why": "net: ad_09 280*22-1340.64=4819.36 beats ad_11 224*25-1340.64=4259.36; one block of 125",
+ "terms": [
+  {
+   "kind": "outcome_value",
+   "source_id": "case_36",
+   "quote": "$22 per qualifying unit for ad_09",
+   "ad_id": "ad_09",
+   "value": 22
+  },
+  {
+   "kind": "outcome_value",
+   "source_id": "case_36",
+   "quote": "$25 for ad_11",
+   "ad_id": "ad_11",
+   "value": 25
+  },
+  {
+   "kind": "max_bookings",
+   "source_id": "case_36",
+   "quote": "We can run one more $125 block for Target.",
+   "count": 1
+  }
+ ],
+ "expected": {
+  "allocations": {
+   "ad_09|scope_1379": 125
+  },
+  "unallocated": "0"
+ }
+}
