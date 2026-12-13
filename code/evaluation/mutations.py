@@ -116,6 +116,44 @@ def _flipped_verdict(header, rows, store):
     return serialise(header, rows)
 
 
+def _first_metric(rows, wanted):
+    """(row, index) of the first decision metric that `wanted` accepts."""
+    for row in rows:
+        for index, entry in enumerate(json.loads(row["decision_metrics_json"])):
+            if wanted(entry):
+                return row, index
+    raise LookupError("no sample metric of the wanted kind")
+
+
+def _wrong_primary_value(header, rows, store):
+    row, index = _first_metric(rows, lambda m: isinstance(m["primary"]["value"], (int, float)))
+    _edit(row, "decision_metrics_json", lambda m: m[index]["primary"].update(value=m[index]["primary"]["value"] + 1))
+    return serialise(header, rows)
+
+
+def _wrong_primary_status(header, rows, store):
+    row, index = _first_metric(rows, lambda m: m["primary"]["status"] == "confirmed")
+    _edit(row, "decision_metrics_json", lambda m: m[index]["primary"].update(status="pending"))
+    return serialise(header, rows)
+
+
+def _passed_while_pending(header, rows, store):
+    row, index = _first_metric(rows, lambda m: m["secondary"]["status"] == "pending"
+                               and m["secondary"]["value"] is None)
+    _edit(row, "decision_metrics_json", lambda m: m[index]["secondary"].update(meets_limit=True))
+    return serialise(header, rows)
+
+
+def _arm_left_out(header, rows, store):
+    for row in rows:
+        items = json.loads(row["comparisons_json"])
+        for index, item in enumerate(items):
+            if item["status"] == "analyzed" and len(item["arms"]) > 1:
+                _edit(row, "comparisons_json", lambda c: c[index]["arms"].pop())
+                return serialise(header, rows)
+    raise LookupError("no sample analyses a comparison")
+
+
 MUTATIONS = (
     Mutation("header column order changed", "C1", "reference", _header_order),
     Mutation("one row deleted", "C2", "reference", _deleted_row),
@@ -128,6 +166,10 @@ MUTATIONS = (
     Mutation("evidence published after as_of", "I6", "reference", _leaked_evidence),
     Mutation("wrong secondary limit", "I7", "reference", _wrong_limit),
     Mutation("meets_limit flipped", "I8", "reference", _flipped_verdict),
+    Mutation("wrong primary value", "L4", "reference", _wrong_primary_value),
+    Mutation("wrong primary status", "L4", "reference", _wrong_primary_status),
+    Mutation("pending limit marked as met", "L4", "reference", _passed_while_pending),
+    Mutation("comparison arm left out", "I9", "reference", _arm_left_out),
 )
 
 
@@ -136,7 +178,7 @@ def build_mutation(mutation: Mutation | None, sample_output: Path, store: Eviden
     header, rows = read_csv(sample_output)
     rows = copy.deepcopy(rows)
     data = serialise(header, rows) if mutation is None else mutation.build(header, rows, store)
-    name = "baseline" if mutation is None else mutation.expected
+    name = "baseline" if mutation is None else f"{mutation.expected}_{mutation.build.__name__.strip('_')}"
     path = Path(out_dir) / f"output_{name}.csv"
     path.write_bytes(data)
     return path

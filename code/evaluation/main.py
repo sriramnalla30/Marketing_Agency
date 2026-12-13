@@ -15,17 +15,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from campaign_agent import config  # noqa: E402
 from campaign_agent.data.store import EvidenceStore, id_number, read_csv  # noqa: E402
-from evaluation import contract, invariants  # noqa: E402
+from evaluation import contract, invariants, recompute  # noqa: E402
 from evaluation.findings import ERROR, SEVERITIES, Finding  # noqa: E402
 from evaluation.mutations import MUTATIONS, build_mutation  # noqa: E402
 
-CHECKS = contract.CHECKS + invariants.CHECKS
+CHECKS = contract.CHECKS + invariants.CHECKS + recompute.CHECKS
 
 
 def evaluate(store: EvidenceStore, output_path, requests: list[dict], profile: str = "submission") -> list[Finding]:
     output = contract.load_output(Path(output_path))
     findings = contract.check_contract(output, requests, profile)
     findings += invariants.check_invariants(store, output.rows, requests)
+    findings += recompute.check_recompute(store, output.rows, requests)
     return sorted(findings, key=lambda f: (SEVERITIES.index(f.severity), id_number(f.case_id or ""),
                                            CHECKS.index(f.check)))
 

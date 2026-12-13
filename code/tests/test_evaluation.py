@@ -57,7 +57,9 @@ def judge(store, request_rows, tmp_path):
         path = tmp_path / "output.csv"
         path.write_bytes(serialise(HEADER, list(rows)))
         ids = case_ids or list(dict.fromkeys(r["case_id"] for r in rows))
-        return evaluate(store, path, [request_rows[c] for c in ids], profile)
+        findings = evaluate(store, path, [request_rows[c] for c in ids], profile)
+        # These records carry empty or invented metrics on purpose; recompute (L4) has its own tests.
+        return [f for f in findings if not f.check.startswith("L4")]
 
     return run
 
@@ -88,14 +90,19 @@ def test_lf_rewrite_of_samples_is_clean_for_submission(store, sample_output, sam
     assert not found(evaluate(store, path, sample_requests, "submission"))
 
 
-def test_there_are_eleven_mutations():
-    assert [m.expected for m in MUTATIONS] == ["C1", "C2", "C3", "C4", "C5", "I3", "I1", "I4", "I6", "I7", "I8"]
+def test_the_first_eleven_mutations():
+    assert [m.expected for m in MUTATIONS[:11]] == ["C1", "C2", "C3", "C4", "C5", "I3", "I1", "I4", "I6", "I7", "I8"]
 
 
-@pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda m: m.expected)
+# A flipped verdict is also a number that does not match the records, so L4 reports it too.
+ALSO_CAUGHT_BY = {"I8": {"L4"}}
+
+
+@pytest.mark.parametrize("mutation", MUTATIONS[:11], ids=lambda m: m.expected)
 def test_mutation_is_caught(mutation, store, sample_output, sample_requests, tmp_path):
     path = build_mutation(mutation, sample_output, store, tmp_path)
-    assert found(evaluate(store, path, sample_requests, mutation.profile)) == {mutation.expected}
+    expected = {mutation.expected} | ALSO_CAUGHT_BY.get(mutation.expected, set())
+    assert found(evaluate(store, path, sample_requests, mutation.profile)) == expected
 
 
 def test_blank_template_reports_every_record_missing(store, dataset_dir, sample_requests):
@@ -304,7 +311,7 @@ def test_cli_missing_output_is_explained(dataset_dir, tmp_path, capsys):
 
 def test_cli_self_test(dataset_dir, capsys):
     assert main(["--self-test", "--dataset-dir", str(dataset_dir)]) == 0
-    assert "11/11 mutations caught" in capsys.readouterr().out
+    assert "15/15 mutations caught" in capsys.readouterr().out
 
 
 def test_absurdly_large_number_is_reported_not_raised(store, judge):
