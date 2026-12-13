@@ -155,3 +155,33 @@ def test_inspect_unknown_case_is_explained(dataset_dir):
     result = inspect(dataset_dir, "case_999999")
     assert result.returncode != 0
     assert "case_999999" in result.stderr and "Traceback" not in result.stderr
+
+
+def test_trace_never_lists_a_record_dated_after_the_cutoff(store):
+    """The trace is read as 'what was retrieved', so hidden records must not appear in it."""
+    late = []
+    for case_id in store.case_ids("all"):
+        trace = []
+        as_of = build_dossier(store, case_id, trace)["as_of"]
+        returned = {i for entry in trace for i in entry["returned_ids"]}
+        late += [(case_id, i) for i in returned if store.lookup(i) and not store.visible_at(i, as_of)]
+    assert late == []
+
+
+def record_dates(value):
+    """Every report and delivery date anywhere inside a dossier."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("reported_on", "delivery_date"):
+                yield item
+            yield from record_dates(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from record_dates(item)
+
+
+def test_no_planner_visible_record_is_dated_after_the_cutoff(all_dossiers):
+    """Covers peers, referenced deliveries and segments, not only the case's own hidden reports."""
+    late = [(case_id, when) for case_id, dossier in all_dossiers.items()
+            for when in record_dates(strip_audit(dossier)) if when > dossier["as_of"]]
+    assert late == []

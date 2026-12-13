@@ -95,7 +95,8 @@ def build_dossier(store: EvidenceStore, case_id: str, trace: list | None = None)
         "referenced_ids": referenced_ids,
         "referenced": {"deliveries": outside_records, "ads": [_ad_record(a) for a in outside_ads if a]},
         "peer": {"ads": [_ad_record(a) for a in peer["ads"]], "deliveries": peer_deliveries},
-        "audit": {"hidden_after_cutoff": store.hidden_after_cutoff(case_id, trace)},
+        # No trace here: these records did not exist at as_of, so they were never retrieved as evidence.
+        "audit": {"hidden_after_cutoff": store.hidden_after_cutoff(case_id)},
     }
 
 

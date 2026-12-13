@@ -3,8 +3,10 @@ import json
 
 import pytest
 
+from campaign_agent.data.dossier import build_dossier
 from campaign_agent.data.store import read_csv
-from evaluation.contract import HEADER
+from evaluation.contract import HEADER, OutputRow
+from evaluation.invariants import check_invariants
 from evaluation.main import evaluate, main
 from evaluation.mutations import MUTATIONS, build_mutation, serialise
 
@@ -169,6 +171,63 @@ def test_citing_a_scope_of_another_case_is_a_warning(store, judge):
     assert not found(findings) and found(findings, "warning") == {"I11"}
 
 
+@pytest.mark.parametrize("source_id", [
+    "outcome-report_89",      # case_04, same campaign
+    "secondary-report_50",    # case_04, same campaign
+    "video-segment_03",       # case_04, same campaign
+    "ad-limit_77",            # case_87, same campaign
+    "ad-limit_04",            # case_17, another campaign
+    "ab-test_219",            # case_219, same campaign
+    "ab-test_219/arm_01",
+    "outcome-report_10",      # case_02, another campaign
+])
+def test_citing_a_record_of_another_case_is_a_warning(store, judge, source_id):
+    findings = judge(plan(store, "case_01", evidence_refs_json=[{"source_id": source_id, "detail": "x"}]))
+    assert not found(findings)
+    assert [f.refs for f in findings if f.severity == "warning"] == [(source_id,)]
+    assert found(findings, "warning") == {"I11"}
+
+
+def test_own_and_peer_records_are_not_foreign(store, judge):
+    own = ["outcome-report_01", "secondary-report_01", "video-segment_01", "ad-limit_01",
+           "ab-test_01", "ab-test_01/arm_01", "delivery_01", "outcome-report_1050"]  # the last is a peer report
+    refs = [{"source_id": source_id, "detail": "x"} for source_id in own]
+    findings = judge(plan(store, "case_01", evidence_refs_json=refs))
+    assert not found(findings) and not found(findings, "warning")
+
+
+def test_analyzed_comparison_of_another_case_is_a_warning(store, judge):
+    comparison = {"status": "analyzed", "comparison_id": "ab-test_219", "arms": ["arm_01", "arm_02"],
+                  "varied": ["video"], "held_fixed": ["copy"], "finding": "x"}
+    findings = judge(plan(store, "case_01", comparisons_json=[comparison]))
+    assert not found(findings) and found(findings, "warning") == {"I11"}
+
+
+def test_every_record_a_dossier_offers_may_be_cited(store):
+    """The evaluator must never call the agent's own retrieved evidence foreign."""
+    flagged = []
+    for case_id in store.case_ids("all"):
+        dossier = build_dossier(store, case_id)
+        deliveries = [*dossier["deliveries"], *dossier["referenced"]["deliveries"], *dossier["peer"]["deliveries"]]
+        offered = {c["comparison_id"] for c in dossier["ab_tests"]}
+        offered |= {group["current"]["limit_id"] for group in dossier["ad_limits"]}
+        offered |= {limit["limit_id"] for limit in dossier["upcoming_limits"]}
+        for delivery in deliveries:
+            offered |= {delivery["delivery_id"], delivery["scope_id"]}
+            offered |= {s["segment_report_id"] for s in delivery["video_segments"]}
+            for block in ("outcomes", "secondaries"):
+                offered |= {group["latest"]["report_id"] for group in delivery[block].values()}
+        row = OutputRow(case_id, {}, {"evidence_refs_json": [{"source_id": i} for i in sorted(offered)]})
+        flagged += [(case_id, f.refs) for f in check_invariants(store, [row], [{"case_id": case_id}])
+                    if f.check == "I11_foreign_ref"]
+    assert flagged == []
+
+
+def test_samples_have_no_warnings(store, sample_output, sample_requests):
+    findings = evaluate(store, sample_output, sample_requests, "reference")
+    assert [f for f in findings if f.severity == "warning"] == []
+
+
 def test_analyzed_comparison_needs_its_own_arms(store, judge):
     comparison = {"status": "analyzed", "comparison_id": "ab-test_01", "arms": ["arm_01", "arm_09"],
                   "varied": ["video"], "held_fixed": ["copy"], "finding": "x"}
@@ -259,3 +318,91 @@ def test_status_and_value_that_disagree_are_warnings(store, judge):
     findings = judge(plan(store, "case_01", decision_metrics_json=[metric(12, None, "pending"), metric(None, True)]))
     assert not found(findings)
     assert [f.severity for f in findings if f.check == "C8_status_value"] == ["warning", "warning"]
+
+
+def test_a_broken_character_in_the_output_is_reported_not_raised(store, dataset_dir, tmp_path):
+    """A model can emit half of an emoji; the evaluator must survive printing and saving it."""
+    row = plan(store, "case_01")
+    row["evidence_refs_json"] = '[{"source_id":"\\ud83d","detail":"x"}]'
+    path = tmp_path / "output.csv"
+    path.write_bytes(serialise(HEADER, [row]))
+    requests = str(dataset_dir / "sample_marketing_requests.csv")
+    assert cli(dataset_dir, tmp_path, path, "--requests", requests) == 1
+    assert "\\ud83d" in (tmp_path / "eval" / "results.json").read_text(encoding="utf-8")
+
+
+# ---- one bad record per rule, so that no rule can be dropped unnoticed ------
+
+def comparison(**overrides):
+    item = {"status": "analyzed", "comparison_id": "ab-test_01", "arms": ["arm_01", "arm_02"],
+            "varied": ["video"], "held_fixed": ["copy"], "finding": "x"}
+    item.update(overrides)
+    return item
+
+
+def refs_to(source_id):
+    return [{"source_id": source_id, "detail": "x"}]
+
+
+@pytest.mark.parametrize("overrides, expected", [
+    ({"allocations_json": [funding("ad_12", "scope_110", 10), funding("ad_12", "scope_110", 10)],
+      "unallocated_budget_usd": 160}, "C6"),                                      # same pair twice
+    ({"allocations_json": [funding("ad_01", "scope_29", 10)], "unallocated_budget_usd": 170}, "I4"),
+    ({"evidence_refs_json": refs_to("campaign_01")}, "I5"),
+    ({"decision_metrics_json": [{**metric(4, True), "secondary": {**metric(4, True)["secondary"], "operator": ">="}}]},
+     "I7"),
+    ({"comparisons_json": [comparison(comparison_id="ab-test_999999")]}, "I9"),
+    ({"comparisons_json": [comparison(arms=[])]}, "I9"),                          # ignores both arms
+    ({"comparisons_json": [comparison(arms=["arm_01"])]}, "I9"),                  # ignores one arm
+    ({"comparisons_json": [comparison(finding="")]}, "C9"),
+    ({"comparisons_json": [comparison(status="proposed", decision_rule="switch if cheaper")]}, "C9"),
+    ({"comparisons_json": [comparison(status="proposed", comparison_id=None)]}, "C9"),
+])
+def test_each_rule_catches_its_own_bad_record(store, judge, overrides, expected):
+    assert found(judge(plan(store, "case_01", **overrides))) == {expected}
+
+
+def test_a_comparison_reported_after_the_cutoff_is_leakage(store, judge):
+    late = comparison(comparison_id="ab-test_128")  # reported 2026-12-17, case_01 is as of 2026-06-05
+    assert found(judge(plan(store, "case_01", comparisons_json=[late]))) == {"I6"}
+
+
+def test_negative_unallocated_is_refused_even_when_the_sum_adds_up(store, judge):
+    row = plan(store, "case_01", allocations_json=[funding("ad_12", "scope_110", 185)], unallocated_budget_usd=-5)
+    assert any("must be a number >= 0" in f.message for f in judge(row) if f.check == "C5_budget")
+
+
+def test_funding_without_metrics_is_a_warning(store, judge):
+    row = plan(store, "case_01", allocations_json=[funding("ad_12", "scope_110", 55)], unallocated_budget_usd=125)
+    assert found(judge(row), "warning") == {"I10"}
+
+
+def test_citing_another_campaigns_ad_is_a_warning(store, judge):
+    findings = judge(plan(store, "case_01", evidence_refs_json=refs_to("ad_01")))
+    assert not found(findings) and found(findings, "warning") == {"I11"}
+
+
+@pytest.mark.parametrize("case_id, ad_id, scope_id, check", [
+    ("case_17", "ad_72", "scope_63", "I3"),   # ad-limit_04 allows 0
+    ("case_08", "ad_12", "scope_24", "I2"),   # the scope allows 0
+])
+def test_a_single_cent_over_a_zero_cap_is_an_error(store, judge, case_id, ad_id, scope_id, check):
+    budget = store.request(case_id)["budget_usd"]
+    row = plan(store, case_id, allocations_json=[funding(ad_id, scope_id, 0.01)],
+               unallocated_budget_usd=round(budget - 0.01, 2))
+    assert check in found(judge(row))
+
+
+def test_a_single_cent_of_a_zero_budget_is_an_error(store, judge):
+    row = plan(store, "case_34", allocations_json=[funding("ad_13", "scope_29", 0.01)], unallocated_budget_usd=0)
+    assert "C5" in found(judge(row))
+
+
+@pytest.mark.parametrize("rationale, damage", [
+    ("ends inside quotes, with a comma", lambda data: data[:-12]),
+    ("test plan", lambda data: data.replace(b"test plan", b'"the "cheap" ad"')),  # quotes not doubled
+], ids=["truncated", "bare-quotes"])
+def test_broken_quoting_is_reported(store, request_rows, tmp_path, rationale, damage):
+    path = tmp_path / "output.csv"
+    path.write_bytes(damage(serialise(HEADER, [plan(store, "case_01", rationale=rationale)])))
+    assert "C3" in found(evaluate(store, path, [request_rows["case_01"]], "submission"))

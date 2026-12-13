@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 from collections import Counter
@@ -86,7 +87,9 @@ def parse_cell(text: str) -> tuple[list | None, str | None]:
 def load_output(path: Path) -> Output:
     raw = path.read_bytes()
     try:
-        raw.decode("utf-8")
+        text = raw.decode("utf-8-sig")
+        for _ in csv.reader(io.StringIO(text, newline=""), strict=True):  # read_csv forgives broken quoting
+            pass
         header, records = read_csv(path)
     except (UnicodeDecodeError, csv.Error) as error:
         return Output([], raw, [], f"not a readable UTF-8 CSV: {error}")
@@ -196,7 +199,9 @@ def _check_budget(row: OutputRow, budget: float | None, error) -> None:
     if budget is None or allocations is None:
         return
     amounts = [item.get("allocation_usd") for item in allocations]
-    if all(is_number(a) for a in amounts) and abs(sum(amounts) + float(text) - budget) > TOLERANCE:
+    if budget == 0 and amounts:  # no rounding slack on a $0 budget
+        error("C5_budget", "the budget is 0, so nothing can be allocated")
+    elif all(is_number(a) for a in amounts) and abs(sum(amounts) + float(text) - budget) > TOLERANCE:
         error("C5_budget", f"allocated {sum(amounts):g} + unallocated {float(text):g} != budget {budget:g}")
 
 

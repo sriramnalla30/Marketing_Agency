@@ -10,6 +10,12 @@ import pytest
 from campaign_agent import config
 
 CODE_DIR = Path(__file__).resolve().parents[1]
+# Secrets and generated files. A test that copied .env would leave the API key in the temp folder.
+NEVER_COPIED = ("__pycache__", "runs", ".pytest_cache", ".cache", ".env", ".env.local")
+
+
+def copy_code(source, destination):
+    shutil.copytree(source, destination, ignore=shutil.ignore_patterns(*NEVER_COPIED))
 
 
 def clean_env():
@@ -17,6 +23,15 @@ def clean_env():
     for name in ("DATASET_DIR", "OUTPUT_PATH", "RUNS_DIR"):
         env.pop(name, None)
     return env
+
+
+def test_copies_of_code_leave_secrets_behind(tmp_path):
+    source = tmp_path / "code"
+    source.mkdir()
+    for name in (".env", ".env.example", "main.py"):
+        (source / name).write_text("placeholder", encoding="utf-8")
+    copy_code(source, tmp_path / "copy")
+    assert sorted(p.name for p in (tmp_path / "copy").iterdir()) == [".env.example", "main.py"]
 
 
 def test_flag_beats_env_beats_default(tmp_path):
@@ -42,7 +57,7 @@ def test_missing_dataset_message_names_the_flag(tmp_path):
 
 def test_runs_from_a_copy_of_code_without_repository_layout(tmp_path, dataset_dir):
     copy = tmp_path / "unzipped"
-    shutil.copytree(CODE_DIR, copy, ignore=shutil.ignore_patterns("__pycache__", "runs", ".pytest_cache"))
+    copy_code(CODE_DIR, copy)
 
     def run(*args):
         return subprocess.run(
@@ -64,7 +79,26 @@ def test_runs_from_a_copy_of_code_without_repository_layout(tmp_path, dataset_di
 ])
 def test_other_entry_points_run_from_a_copy_of_code(tmp_path, dataset_dir, command):
     copy = tmp_path / "unzipped"
-    shutil.copytree(CODE_DIR, copy, ignore=shutil.ignore_patterns("__pycache__", "runs", ".pytest_cache"))
+    copy_code(CODE_DIR, copy)
     result = subprocess.run([sys.executable, *command, "--dataset-dir", str(dataset_dir)],
                             cwd=copy, env=clean_env(), capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
+
+
+def test_an_incomplete_dataset_is_explained_at_start(tmp_path, dataset_dir):
+    for path in dataset_dir.glob("*.*"):
+        if path.is_file():
+            shutil.copy(path, tmp_path / path.name)  # everything except the briefs folder
+    with pytest.raises(SystemExit) as excinfo:
+        config.require_dataset(tmp_path)
+    assert "campaign_briefs" in str(excinfo.value)
+
+
+def test_entry_point_prints_non_ascii_paths_to_a_legacy_console(tmp_path, dataset_dir):
+    env = {**clean_env(), "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run(
+        [sys.executable, "main.py", "--dataset-dir", str(dataset_dir), "--output", str(tmp_path / "план.csv")],
+        cwd=CODE_DIR, env=env, capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "план.csv" in result.stdout.decode("utf-8")

@@ -70,6 +70,13 @@ def _parse_request(row: dict, split: str) -> dict:
     return request
 
 
+def _id_list(ids) -> list[str]:
+    """A list of the IDs given. A bare string would be read letter by letter and match nothing."""
+    if isinstance(ids, str):
+        raise TypeError(f"expected a collection of IDs, got the single string {ids!r}")
+    return list(ids)
+
+
 def _group_by(rows: list[dict], column: str) -> dict:
     grouped = defaultdict(list)
     for row in rows:
@@ -160,6 +167,9 @@ class EvidenceStore:
 
     def _with_media(self, row: dict) -> dict:
         paths = [p.strip() for p in (row["media_path"] or "").split("\n") if p.strip()]
+        for path in paths:  # these files are later uploaded to a model
+            if not (self.dataset_dir / path).resolve().is_relative_to(self.dataset_dir):
+                raise ValueError(f"{row['ad_id']}: media path {path!r} is outside the dataset")
         absolute = [str(self.dataset_dir / p) for p in paths]
         media_type = None
         if paths:
@@ -170,6 +180,7 @@ class EvidenceStore:
     # ---- time-aware records --------------------------------------------------
 
     def deliveries_for_scopes(self, scope_ids, as_of: str, trace: list | None = None) -> list[dict]:
+        scope_ids = _id_list(scope_ids)
         rows = sorted(
             (r for s in set(scope_ids) for r in self._deliveries_by_scope.get(s, []) if r["delivery_date"] <= as_of),
             key=lambda r: id_number(r["delivery_id"]),
@@ -185,11 +196,13 @@ class EvidenceStore:
         return dict(row) if visible else None
 
     def outcomes(self, delivery_ids, as_of: str, trace: list | None = None) -> dict:
+        delivery_ids = _id_list(delivery_ids)
         result = self._snapshots(self._outcomes, delivery_ids, as_of, "event", "count")
         self._trace_groups(trace, "outcomes", delivery_ids, as_of, result)
         return result
 
     def secondaries(self, delivery_ids, as_of: str, trace: list | None = None) -> dict:
+        delivery_ids = _id_list(delivery_ids)
         result = self._snapshots(self._secondaries, delivery_ids, as_of, "metric", "numerator")
         self._trace_groups(trace, "secondaries", delivery_ids, as_of, result)
         return result
@@ -222,6 +235,7 @@ class EvidenceStore:
 
     def ad_limits(self, scope_ids, as_of: str, trace: list | None = None) -> dict:
         """Limits in force at as_of, grouped by (scope_id, ad_id)."""
+        scope_ids = _id_list(scope_ids)
         groups = defaultdict(list)
         for row in self._limit_rows(scope_ids):
             if row["reported_on"] <= as_of and row["effective_on"] <= as_of:
@@ -236,6 +250,7 @@ class EvidenceStore:
 
     def upcoming_limits(self, scope_ids, as_of: str, trace: list | None = None) -> list[dict]:
         """Limits already reported at as_of that take effect later. Citable, not enforced."""
+        scope_ids = _id_list(scope_ids)
         rows = sorted(
             (dict(r) for r in self._limit_rows(scope_ids) if r["reported_on"] <= as_of < r["effective_on"]),
             key=lambda r: (id_number(r["scope_id"]), id_number(r["ad_id"]), *self._limit_order(r)),
@@ -244,6 +259,7 @@ class EvidenceStore:
         return rows
 
     def ab_tests(self, delivery_ids, as_of: str, trace: list | None = None) -> list[dict]:
+        delivery_ids = _id_list(delivery_ids)
         ids = {c for d in set(delivery_ids) for c in self._comparisons_by_delivery.get(d, ())}
         tests = [self._comparison(c) for c in sorted(ids, key=id_number)]
         tests = [t for t in tests if t["reported_on"] <= as_of]
@@ -259,6 +275,7 @@ class EvidenceStore:
         return {"comparison_id": comparison_id, "reported_on": max(r["reported_on"] for r in rows), "arms": arms}
 
     def video_segments(self, delivery_ids, as_of: str, trace: list | None = None) -> list[dict]:
+        delivery_ids = _id_list(delivery_ids)
         rows = sorted(
             (dict(r) for d in set(delivery_ids) for r in self._segments.get(d, []) if r["reported_on"] <= as_of),
             key=lambda r: (id_number(r["delivery_id"]), id_number(r["segment_report_id"])),

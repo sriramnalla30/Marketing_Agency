@@ -5,6 +5,7 @@ from __future__ import annotations
 import operator
 import re
 from collections import defaultdict
+from functools import cached_property
 
 from campaign_agent.data.store import EvidenceStore
 
@@ -20,7 +21,6 @@ OPERATORS = {"<=": operator.le, ">=": operator.ge}
 ANY_DATE = "9999-12-31"  # for membership questions, where the cutoff is checked separately
 DELIVERY_MENTION = re.compile(r"\bdelivery_\d+\b")
 AD_MENTION = re.compile(r"\bad_\d+\b")
-AD_SOURCE_ID = re.compile(r"ad_\d+")
 
 
 def check_invariants(store: EvidenceStore, rows: list[OutputRow], requests: list[dict]) -> list[Finding]:
@@ -49,6 +49,7 @@ class _CaseCheck:
             if isinstance(ad_id, str) and scope_id and is_number(amount) and amount > 0:
                 self.funded[(ad_id, scope_id)] += amount
         self.findings: list[Finding] = []
+        self.foreign: set[str] = set()  # reported once, however often it is cited
 
     def add(self, check: str, severity: str, message: str, *refs: str) -> None:
         self.findings.append(Finding(self.row.case_id, check, severity, message, refs))
@@ -75,7 +76,7 @@ class _CaseCheck:
             if scope["eligible"] != 1:
                 self.add("I1_eligibility", ERROR, f"{scope_id} is not eligible", scope_id)
             cap = scope["max_spend_usd"]
-            if cap is not None and amount > cap + TOLERANCE:
+            if cap is not None and (amount > cap + TOLERANCE or cap == 0):  # no rounding slack on a $0 cap
                 self.add("I2_scope_cap", ERROR, f"{scope_id} allocated {amount:g} > scope cap {cap:g}", scope_id)
 
     def ad_limits(self) -> None:
@@ -86,7 +87,7 @@ class _CaseCheck:
                 continue
             current = group["current"]
             limit_id, cap, capacity = current["limit_id"], current["max_spend_usd"], current["remaining_capacity"]
-            if cap is not None and amount > cap + TOLERANCE:
+            if cap is not None and (amount > cap + TOLERANCE or cap == 0):
                 self.add("I3_ad_limit", ERROR,
                          f"{ad_id} in {scope_id} allocated {amount:g} > active limit {cap:g} ({limit_id})", limit_id)
             if capacity is not None:
@@ -105,10 +106,10 @@ class _CaseCheck:
                 self.add("I4_campaign_ad", ERROR, f"{ad_id} belongs to {ad['campaign_id']}", ad_id)
 
     def citations(self) -> None:
-        allowed = None
         sources = [item.get("source_id") for item in self.row.items("evidence_refs_json")]
         for source_id in dict.fromkeys(s for s in sources if isinstance(s, str) and s):
-            if self.store.lookup(source_id) is None:
+            record = self.store.lookup(source_id)
+            if record is None:
                 self.add("I5_citation", ERROR, f"{source_id} does not resolve to a record", source_id)
             elif source_id.startswith("case_") and source_id != self.row.case_id:
                 self.add("I5_citation", ERROR, f"{source_id} is another case", source_id)
@@ -117,24 +118,40 @@ class _CaseCheck:
             elif not self.store.visible_at(source_id, self.as_of):
                 self.add("I6_leakage", ERROR, f"{source_id} is dated after as_of {self.as_of}", source_id)
             else:
-                allowed = allowed or self._allowed_references()
-                for prefix, ids in allowed.items():
-                    matches = AD_SOURCE_ID.fullmatch(source_id) if prefix == "ad_" else source_id.startswith(prefix)
-                    if matches and source_id not in ids:
-                        self.add("I11_foreign_ref", WARNING,
-                                 f"{source_id} is not part of this case, its campaign or its peers", source_id)
+                self.ownership(source_id, record)
 
-    def _allowed_references(self) -> dict:
-        """Scopes, deliveries and ads this case may cite: its own, its campaign's, peers, question IDs."""
+    def ownership(self, source_id: str, record: dict) -> None:
+        if source_id not in self.foreign and self._is_foreign(source_id, record):
+            self.foreign.add(source_id)
+            self.add("I11_foreign_ref", WARNING,
+                     f"{source_id} is not part of this case, its campaign or its peers", source_id)
+
+    def _is_foreign(self, source_id: str, record: dict) -> bool:
+        """A record belongs to a case through its ad, scope or delivery."""
+        kind = source_id.split("/")[0].rsplit("_", 1)[0]
+        if kind == "ad":
+            return source_id not in self.allowed["ads"]
+        if kind in ("scope", "ad-limit"):
+            return record["scope_id"] not in self.allowed["scopes"]
+        if kind in ("delivery", "outcome-report", "secondary-report", "video-segment"):
+            return record["delivery_id"] not in self.allowed["deliveries"]
+        if kind == "ab-test":  # a comparison, or one of its arms
+            arm_deliveries = record.get("delivery_ids") or [arm["delivery_id"] for arm in record["arms"]]
+            return not self.allowed["deliveries"].intersection(arm_deliveries)
+        return False  # the case and its campaign are checked by I5
+
+    @cached_property
+    def allowed(self) -> dict:
+        """Ads, scopes and deliveries of this case, its campaign's ads, peers and IDs in the question."""
         question, campaign_id = self.request["question"], self.request["campaign_id"]
         own = self.store.deliveries_for_scopes(list(self.scopes), ANY_DATE)
         peers = self.store.peer_context(campaign_id, ANY_DATE)["deliveries"]
         named = [self.store.delivery(i, ANY_DATE) for i in DELIVERY_MENTION.findall(question)]
         deliveries = [*own, *peers, *(d for d in named if d)]
         return {
-            "scope_": set(self.scopes) | {d["scope_id"] for d in deliveries},
-            "delivery_": {d["delivery_id"] for d in deliveries},
-            "ad_": {a["ad_id"] for a in self.store.ads_for_campaign(campaign_id)} | set(AD_MENTION.findall(question)),
+            "ads": {a["ad_id"] for a in self.store.ads_for_campaign(campaign_id)} | set(AD_MENTION.findall(question)),
+            "scopes": set(self.scopes) | {d["scope_id"] for d in deliveries},
+            "deliveries": {d["delivery_id"] for d in deliveries},
         }
 
     def _secondaries(self):
@@ -173,11 +190,13 @@ class _CaseCheck:
                 continue
             if not self.store.visible_at(comparison_id, self.as_of):
                 self.add("I6_leakage", ERROR, f"{comparison_id} is dated after as_of {self.as_of}", comparison_id)
+            else:
+                self.ownership(comparison_id, record)
             known = {arm["arm_id"] for arm in record["arms"]}
             arms = item.get("arms") if isinstance(item.get("arms"), list) else []
-            unknown = [a for a in arms if not (isinstance(a, str) and a in known)]
-            if unknown:
-                self.add("I9_comparison_ref", ERROR, f"{comparison_id} has no arm {unknown}", comparison_id)
+            if not all(isinstance(a, str) for a in arms) or set(arms) != known:  # a finding covers every arm
+                self.add("I9_comparison_ref", ERROR,
+                         f"{comparison_id} has arms {sorted(known)}, the output lists {arms}", comparison_id)
 
     def failing_funded(self) -> None:
         sign, limit = self.request["secondary_operator"], self.request["secondary_limit_pct"]

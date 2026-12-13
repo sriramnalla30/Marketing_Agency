@@ -70,8 +70,7 @@ def save(dossier: dict, path: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+    config.utf8_console()
 
     parser = argparse.ArgumentParser(description="Inspect case dossiers")
     parser.add_argument("case_id", nargs="?")

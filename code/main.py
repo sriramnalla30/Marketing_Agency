@@ -11,6 +11,7 @@ from campaign_agent import config  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
+    config.utf8_console()
     parser = argparse.ArgumentParser(description="Campaign allocation agent")
     config.add_path_args(parser)
     args = parser.parse_args(argv)

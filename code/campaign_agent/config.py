@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
+
+from .data.store import REQUEST_FILES, TABLES
 
 # code/ in the repository, or the folder code.zip was extracted into.
 CODE_DIR = Path(__file__).resolve().parents[1]
@@ -48,6 +51,17 @@ def resolve_paths(
 
 
 def require_dataset(dataset_dir: Path) -> Path:
-    if not (dataset_dir / "case_scopes.sqlite").is_file():
-        raise SystemExit(f"dataset not found at {dataset_dir}. Pass --dataset-dir or set {ENV_DATASET_DIR}.")
+    needed = [f"{table}.sqlite" for table in TABLES] + [filename for _, filename in REQUEST_FILES]
+    missing = [name for name in needed if not (dataset_dir / name).is_file()]
+    if not any((dataset_dir / "campaign_briefs").glob("*.md")):
+        missing.append("campaign_briefs/*.md")
+    if missing:
+        raise SystemExit(f"dataset not found or incomplete at {dataset_dir} (missing {', '.join(missing[:3])}). "
+                         f"Pass --dataset-dir or set {ENV_DATASET_DIR}.")
     return dataset_dir
+
+
+def utf8_console() -> None:
+    """Make printing safe on a legacy Windows console and with half-formed characters in model text."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")

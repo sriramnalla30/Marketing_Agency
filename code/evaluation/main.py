@@ -76,8 +76,7 @@ def self_test(store: EvidenceStore, dataset_dir: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+    config.utf8_console()
 
     parser = argparse.ArgumentParser(description="Evaluate an output.csv")
     config.add_path_args(parser)  # --output is the file being evaluated
@@ -108,7 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     report.parent.mkdir(parents=True, exist_ok=True)
     document = {"profile": args.profile, "output": str(paths.output), "requests": str(requests_path),
                 "summary": summary, "findings": [f.to_dict() for f in findings]}
-    report.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    report.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", errors="backslashreplace",
+                      newline="\n")
     print(f"results:  {report}")
     return 1 if summary["totals"][ERROR] else 0
 

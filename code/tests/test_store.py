@@ -223,3 +223,80 @@ def test_peer_context_trace_lists_every_returned_report(store):
 def test_every_public_method_takes_a_trace():
     public = [name for name in vars(EvidenceStore) if not name.startswith("_")]
     assert public and not [n for n in public if "trace" not in inspect.signature(getattr(EvidenceStore, n)).parameters]
+
+
+ID_LIST_METHODS = ("deliveries_for_scopes", "outcomes", "secondaries", "ad_limits", "upcoming_limits",
+                   "ab_tests", "video_segments")
+
+
+@pytest.mark.parametrize("method", ID_LIST_METHODS)
+def test_a_single_string_is_not_accepted_as_an_id_list(store, method):
+    with pytest.raises(TypeError, match="collection of IDs"):
+        getattr(store, method)("delivery_01", "2026-06-05")
+
+
+@pytest.mark.parametrize("method", ID_LIST_METHODS)
+def test_a_generator_of_ids_is_used_and_traced_in_full(store, method):
+    wanted = "scope_" if method in ("deliveries_for_scopes", "ad_limits", "upcoming_limits") else "delivery_"
+    ids = ["scope_29", "scope_110"] if wanted == "scope_" else ["delivery_01", "delivery_03"]
+    trace = []
+    assert getattr(store, method)((i for i in ids), "2026-06-05", trace=trace) == \
+        getattr(store, method)(ids, "2026-06-05")
+    key = "scope_ids" if wanted == "scope_" else "delivery_ids"
+    assert trace[-1]["args"][key] == ids
+
+
+@pytest.mark.parametrize("media_path", ["../code/.env", "media/../../secret.png", "C:/Windows/win.ini"])
+def test_media_outside_the_dataset_is_refused(store, media_path):
+    with pytest.raises(ValueError, match="outside the dataset"):
+        store._with_media({"ad_id": "ad_x", "media_path": media_path})
+
+
+def test_deliveries_and_segments_after_as_of_are_left_out(store):
+    scopes = ["scope_29", "scope_110"]
+    assert [d["delivery_id"] for d in store.deliveries_for_scopes(scopes, "2026-05-26")] == \
+        ["delivery_01", "delivery_02"]
+    assert store.video_segments(["delivery_03"], "2026-05-27") == []
+    assert len(store.video_segments(["delivery_03"], "2026-05-28")) == 4
+
+
+def test_every_public_method_records_its_call(store):
+    calls = {
+        "row_counts": lambda t: store.row_counts(trace=t),
+        "request": lambda t: store.request("case_01", trace=t),
+        "case_ids": lambda t: store.case_ids("sample", trace=t),
+        "brief": lambda t: store.brief("campaign_03", trace=t),
+        "scopes_for_case": lambda t: store.scopes_for_case("case_01", trace=t),
+        "ad": lambda t: store.ad("ad_12", trace=t),
+        "ads_for_campaign": lambda t: store.ads_for_campaign("campaign_03", trace=t),
+        "deliveries_for_scopes": lambda t: store.deliveries_for_scopes(["scope_29"], "2026-06-05", trace=t),
+        "delivery": lambda t: store.delivery("delivery_01", "2026-06-05", trace=t),
+        "outcomes": lambda t: store.outcomes(["delivery_01"], "2026-06-05", trace=t),
+        "secondaries": lambda t: store.secondaries(["delivery_01"], "2026-06-05", trace=t),
+        "ad_limits": lambda t: store.ad_limits(["scope_110"], "2026-06-05", trace=t),
+        "upcoming_limits": lambda t: store.upcoming_limits(["scope_110"], "2026-06-05", trace=t),
+        "ab_tests": lambda t: store.ab_tests(["delivery_01"], "2026-06-05", trace=t),
+        "video_segments": lambda t: store.video_segments(["delivery_03"], "2026-06-05", trace=t),
+        "peer_context": lambda t: store.peer_context("campaign_03", "2026-06-05", trace=t),
+        "lookup": lambda t: store.lookup("ad_12", trace=t),
+        "visible_at": lambda t: store.visible_at("ad_12", "2026-06-05", trace=t),
+        "hidden_after_cutoff": lambda t: store.hidden_after_cutoff("case_01", trace=t),
+    }
+    public = [n for n, m in vars(EvidenceStore).items() if not n.startswith("_") and callable(m)]
+    assert sorted(calls) == sorted(public)
+    for name, call in calls.items():
+        trace = []
+        call(trace)
+        assert [entry["tool"] for entry in trace] == [name]
+
+
+def test_ties_are_broken_by_the_number_in_the_id_not_by_text():
+    def row(report_id):
+        return {"report_id": report_id, "reported_on": "2026-01-01", "event": "e", "count": 1}
+
+    index = {"delivery_1": [row("outcome-report_10"), row("outcome-report_9")]}
+    group = EvidenceStore._snapshots(index, ["delivery_1"], "2026-01-02", "event", "count")[("delivery_1", "e")]
+    assert group["latest"]["report_id"] == "outcome-report_10"
+    limits = [{"effective_on": "2026-01-01", "reported_on": "2026-01-01", "limit_id": i}
+              for i in ("ad-limit_10", "ad-limit_9")]
+    assert sorted(limits, key=EvidenceStore._limit_order)[-1]["limit_id"] == "ad-limit_10"
