@@ -85,13 +85,18 @@ def _group_by(rows: list[dict], column: str) -> dict:
 
 
 class EvidenceStore:
-    def __init__(self, dataset_dir: Path | str):
+    def __init__(self, dataset_dir: Path | str, requests_file: Path | str | None = None):
+        """`requests_file` rows replace the request with the same case_id and add new ones."""
         self.dataset_dir = Path(dataset_dir).resolve()
         self._tables = {name: self._read_table(name) for name in TABLES}
 
         self._requests = {}
         for split, filename in REQUEST_FILES:
             for row in read_csv(self.dataset_dir / filename)[1]:
+                self._requests[row["case_id"]] = _parse_request(row, split)
+        if requests_file is not None:
+            for row in read_csv(Path(requests_file))[1]:
+                split = self._requests.get(row["case_id"], {}).get("split", "custom")
                 self._requests[row["case_id"]] = _parse_request(row, split)
 
         self._briefs = {}

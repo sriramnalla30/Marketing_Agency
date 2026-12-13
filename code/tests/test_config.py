@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from campaign_agent import config
+from campaign_agent.llm import env
+from campaign_agent.llm.client import OpenAIBackend
 
 CODE_DIR = Path(__file__).resolve().parents[1]
 # Secrets and generated files. A test that copied .env would leave the API key in the temp folder.
@@ -64,9 +66,12 @@ def test_runs_from_a_copy_of_code_without_repository_layout(tmp_path, dataset_di
             [sys.executable, "main.py", *args], cwd=copy, env=clean_env(), capture_output=True, text=True
         )
 
-    ok = run("--dataset-dir", str(dataset_dir))
+    ok = run("--dataset-dir", str(dataset_dir), "--dry-run", "--limit", "1")
     assert ok.returncode == 0, ok.stderr
-    assert "not implemented yet" in ok.stdout
+    assert (copy / "runs" / "marketing_requests-dry" / "output.csv").is_file()
+
+    live = run("--dataset-dir", str(dataset_dir))  # the copy holds no .env and the suite is offline
+    assert live.returncode == 2 and not (copy.parent / "output.csv").exists()
 
     missing = run()
     assert missing.returncode != 0
@@ -97,8 +102,16 @@ def test_an_incomplete_dataset_is_explained_at_start(tmp_path, dataset_dir):
 def test_entry_point_prints_non_ascii_paths_to_a_legacy_console(tmp_path, dataset_dir):
     env = {**clean_env(), "PYTHONIOENCODING": "cp1252"}
     result = subprocess.run(
-        [sys.executable, "main.py", "--dataset-dir", str(dataset_dir), "--output", str(tmp_path / "план.csv")],
+        [sys.executable, "main.py", "--dataset-dir", str(dataset_dir), "--output", str(tmp_path / "план.csv"),
+         "--runs-dir", str(tmp_path / "runs"), "--dry-run", "--limit", "1"],
         cwd=CODE_DIR, env=env, capture_output=True,
     )
     assert result.returncode == 0, result.stderr
     assert "план.csv" in result.stdout.decode("utf-8")
+
+
+def test_no_test_can_reach_a_paid_model():
+    """The suite runs offline: the live client cannot be built, here or in a process a test starts."""
+    assert os.environ.get("CAMPAIGN_AGENT_OFFLINE") == "1"
+    with pytest.raises(env.ConfigError):
+        OpenAIBackend(env.load_settings(None, {"OPENAI_API_KEY": "k", "OPENAI_BASE_URL": "http://localhost:1"}))

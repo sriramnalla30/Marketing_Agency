@@ -57,9 +57,10 @@ def unvalued(bundle, request: dict, values: dict) -> list[str]:
     return sorted({c.ad_id for c in bundle.candidates if c.eligible and c.ad_id not in values})
 
 
-def run_case(store, case_id: str, client, *, media=None) -> CaseResult:
-    """`media` is a MediaLibrary; without one no picture or frame is looked at."""
-    usage: list = []
+def run_case(store, case_id: str, client, *, media=None, usage: list | None = None) -> CaseResult:
+    """`media` is a MediaLibrary; without one no picture or frame is looked at. `usage` collects the model calls,
+    so that a caller still has them when the case fails."""
+    usage = [] if usage is None else usage
     dossier = strip_audit(build_dossier(store, case_id))
     request = dossier["request"]
 

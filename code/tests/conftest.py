@@ -8,6 +8,13 @@ CODE_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CODE_DIR))
 
 
+@pytest.fixture(autouse=True)
+def offline_suite(request, monkeypatch):
+    """No test, and no process a test starts, may call a paid model. Tests marked live are the exception."""
+    if "live" not in request.keywords:
+        monkeypatch.setenv("CAMPAIGN_AGENT_OFFLINE", "1")
+
+
 @pytest.fixture(scope="session")
 def dataset_dir():
     from campaign_agent import config

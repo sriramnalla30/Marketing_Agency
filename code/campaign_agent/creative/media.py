@@ -18,6 +18,22 @@ DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
 TIMEOUT_S = 60
 
 
+def tools_missing() -> list[str]:
+    """What has to be installed before any picture or video can be looked at."""
+    missing = []
+    try:
+        import PIL.Image  # noqa: F401
+    except ImportError:
+        missing.append("Pillow")
+    try:
+        import imageio_ffmpeg
+
+        imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, OSError, RuntimeError):
+        missing.append("imageio-ffmpeg")
+    return missing
+
+
 class MediaLibrary:
     def __init__(self, dataset_dir: Path | str, cache_dir: Path | str):
         self.dataset_dir, self.cache_dir = Path(dataset_dir), Path(cache_dir)

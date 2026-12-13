@@ -4,17 +4,20 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
 import threading
 import time
 from dataclasses import dataclass
 
 from .cache import DiskCache
-from .env import Settings
+from .env import ConfigError, Settings
 from .models import params_for, price_for
 from .usage import UsageRow
 
 BACKOFF = (1, 3, 9)
+# Set by the test suite and inherited by what it starts: a test must never be able to spend money.
+OFFLINE = "CAMPAIGN_AGENT_OFFLINE"
 SURROGATES = re.compile("[\ud800-\udfff]")
 
 
@@ -63,6 +66,8 @@ class OpenAIBackend:
     """Any OpenAI-compatible endpoint; here AIRouter."""
 
     def __init__(self, settings: Settings):
+        if os.environ.get(OFFLINE):
+            raise ConfigError(f"live model calls are switched off ({OFFLINE} is set); run with --dry-run")
         from openai import OpenAI  # imported here so tests and dry runs need no network library
 
         self._secret = settings.api_key
