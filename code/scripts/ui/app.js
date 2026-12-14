@@ -6,6 +6,8 @@
   var APP = document.getElementById("app");
   var BY_ID = {};
   DATA.cases.forEach(function (c) { BY_ID[c.id] = c; });
+  var liveNode = document.getElementById("live");
+  var LIVE = liveNode ? JSON.parse(liveNode.textContent) : null; /* present only when serve_ui.py serves the page */
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   /* ---------- small builders ---------- */
@@ -566,17 +568,108 @@
       el("section", {}, el("h2", {}, "By model"), grouped(k.by_model, "Model", false))];
   }
 
+  /* ---------- ask (live only) ---------- */
+  var talk = { draft: null, turns: [], open: 0, busy: false, error: "" };
+  function onAsk() { return location.hash.indexOf("#/ask") === 0; }
+  function startFrom(id) {
+    var b = LIVE.bases.filter(function (k) { return k.id === id; })[0] || LIVE.bases[0];
+    talk.draft = { base: b.id, question: b.question, budget: b.budget, as_of: b.as_of, deadline: b.deadline, limit: b.limit };
+  }
+  function number(text) { return String(text).trim() === "" ? null : Number(text); }
+  function send() {
+    if (talk.busy) return;
+    var d = talk.draft;
+    var query = { base: d.base, question: d.question, budget: number(d.budget), as_of: d.as_of, deadline: d.deadline,
+      limit: number(d.limit) };
+    talk.busy = true;
+    talk.error = "";
+    render();
+    fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Desk-Token": LIVE.token },
+      body: JSON.stringify(query) })
+      .then(function (reply) {
+        return reply.json().then(function (body) {
+          if (!reply.ok) throw new Error(body.error || "the question failed (" + reply.status + ")");
+          return body;
+        });
+      })
+      .then(function (answer) { talk.turns.unshift(answer); talk.open = 0; })
+      .catch(function (problem) { talk.error = problem.message; })
+      .then(function () {
+        talk.busy = false;
+        if (!onAsk()) return;
+        render();
+        scrollTo(talk.error ? "ask-status" : "answer");
+      });
+  }
+  function field(label, key, kind, more) {
+    var input = el("input", { type: kind, value: talk.draft[key], step: kind === "number" ? "any" : null, min: kind === "number" ? "0" : null,
+      oninput: function () { talk.draft[key] = input.value; } });
+    return el("label", {}, label, input, more);
+  }
+  function askForm() {
+    var pick = el("select", { onchange: function () { startFrom(pick.value); render(); } }, LIVE.bases.map(function (b) {
+      return el("option", { value: b.id }, b.id + " · " + b.campaign + " · " + b.objective);
+    }));
+    pick.value = talk.draft.base;
+    var box = el("textarea", { rows: "6", maxlength: "2000", oninput: function () { talk.draft.question = box.value; },
+      onkeydown: function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); } });
+    box.value = talk.draft.question;
+    var base = LIVE.bases.filter(function (b) { return b.id === talk.draft.base; })[0];
+    return el("form", { "class": "card ask", onsubmit: function (e) { e.preventDefault(); send(); } },
+      el("div", { "class": "filters" }, el("label", {}, "Start from request (brings its campaign, places and guardrail)", pick)),
+      el("label", { "class": "wide" }, "Your question", box),
+      el("div", { "class": "filters" }, field("Budget ($)", "budget", "number"), field("Evidence cutoff", "as_of", "date"),
+        field("Decision deadline", "deadline", "date"), field(base.guardrail + " limit (%)", "limit", "number")),
+      el("div", { "class": "go" }, el("button", { type: "submit", "class": "run", disabled: talk.busy }, talk.busy ? "Planning…" : "Ask the agent"),
+        el("span", { "class": "sub" }, (LIVE.dry_run ? "Dry run: no model is called, so you see the drafted plan."
+          : "Each question calls the model.") + " Answers are saved apart from the submitted results. Ctrl+Enter sends.")));
+  }
+  function answerView(turn) {
+    var c = turn["case"];
+    var spent = isNumber(c.cost) ? money(c.cost, 5) : "n/a";
+    return el("div", { id: "answer", "class": "reveal" },
+      el("section", {},
+        el("div", { "class": "eyebrow" }, "You asked, from " + c.id),
+        el("blockquote", {}, c.question),
+        el("h2", { "class": "said" }, c.headline),
+        el("div", { "class": "facts" }, el("div", {}, "Budget ", el("b", {}, money(c.budget))),
+          el("div", {}, "Cutoff ", el("b", {}, day(c.as_of, true))), el("div", {}, "Cost ", el("b", {}, turn.dry_run ? "no model called" : spent)),
+          el("div", {}, "Took ", el("b", {}, count(turn.seconds) + " s")), el("div", {}, verdictChip(c))),
+        turn.note ? el("p", { "class": "finding" }, chip("partial", "wait"), " " + turn.note) : null),
+      decision(c), candidates(c), timeline(c), tests(c), trace(c), evidence(c),
+      el("section", { id: "evaluator" }, el("h2", {}, "What the evaluator found"), counts(c),
+        c.findings.length ? findingList(c.findings) : el("p", { "class": "sub" }, "No check raised anything for this answer.")));
+  }
+  function ask() {
+    if (!talk.draft) startFrom("case_01");
+    var earlier = talk.turns.map(function (turn, i) { return { turn: turn, i: i }; }).filter(function (t) { return t.i !== talk.open; });
+    return [el("div", { "class": "hero" }, el("h1", {}, "Ask the agent to plan a budget."),
+        el("p", { "class": "sub" }, "Change the question or the numbers, then see what it books, why, and what the evaluator says.")),
+      askForm(),
+      el("p", { id: "ask-status", "class": "status", role: "status", "aria-live": "polite" },
+        talk.busy ? "Planning. This usually takes a few seconds."
+          : talk.error ? [chip("not answered", "fail"), " " + talk.error] : ""),
+      talk.turns.length ? answerView(talk.turns[talk.open]) : null,
+      earlier.length ? el("section", {}, el("h2", {}, "Other questions this visit"), el("div", { "class": "cards" }, earlier.map(function (t) {
+        var c = t.turn["case"];
+        return el("button", { type: "button", "class": "card case turn", onclick: function () { talk.open = t.i; render(); scrollTo("answer"); } },
+          el("div", { "class": "top" }, el("span", { "class": "mono" }, c.id), verdictChip(c)),
+          el("h2", {}, c.headline), el("p", {}, c.question.slice(0, 160)));
+      }))) : null];
+  }
+
   /* ---------- routing and theme ---------- */
   function render() {
     var hash = location.hash.replace(/^#\/?/, "");
     var path = hash.split("?")[0], query = new URLSearchParams(hash.split("?")[1] || "");
     var parts = path.split("/");
     var screen = parts[0] || "overview";
-    var view = screen === "cases" ? cases(query) : screen === "case" ? oneCase(parts[1])
+    var view = screen === "ask" && LIVE ? ask() : screen === "cases" ? cases(query) : screen === "case" ? oneCase(parts[1])
       : screen === "evaluator" ? evaluator() : screen === "cost" ? cost() : overview();
     APP.textContent = "";
     append(APP, view);
-    append(APP, el("footer", {}, "Campaign Desk reads output.csv, run traces and evaluator results; it never writes to them."));
+    append(APP, el("footer", {}, "Campaign Desk reads output.csv, run traces and evaluator results; it never writes to them." +
+      (LIVE ? " Your own questions are saved under code/runs/live/." : "")));
     document.querySelectorAll(".nav a").forEach(function (a) {
       var target = a.getAttribute("href").replace(/^#\/?/, "") || "overview";
       if (target === screen || (target === "cases" && screen === "case")) a.setAttribute("aria-current", "page");
@@ -601,6 +694,10 @@
     theme(next);
     try { localStorage.setItem("desk-theme", next); } catch (e) { /* the choice then lasts for this visit */ }
   });
+  if (LIVE) {
+    var nav = document.querySelector(".nav");
+    nav.insertBefore(el("a", { href: "#/ask" }, "Ask"), nav.firstChild);
+  }
   window.addEventListener("hashchange", render);
   var pending = null;
   window.addEventListener("resize", function () { clearTimeout(pending); pending = setTimeout(function () { layoutTimeline(); fitSegments(); }, 120); });

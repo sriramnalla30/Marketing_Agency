@@ -108,7 +108,9 @@ It writes [`evaluation/evaluation.md`](evaluation/evaluation.md) (one verdict pe
 [`evaluation/usage_report.md`](evaluation/usage_report.md) (calls, tokens and cost, built from the traces).
 `--self-test` breaks copies of the samples on purpose and checks that each break is caught.
 
-## Campaign Desk (read-only page)
+## Campaign Desk
+
+### The page (read-only)
 
 A single HTML file that shows the output, each case's evidence and agent trace, the evaluator's findings and the
 cost. It opens straight from disk, needs no server or network, and writes nothing back. Run from `code/`:
@@ -120,6 +122,23 @@ python scripts/build_ui.py            # then open runs/ui/index.html
 
 The builder takes `--output`, `--runs-dir`, `--eval-json`, `--dataset-dir`, `--requests`, `--samples` and `--out`;
 the defaults are the scored run. The built page holds campaign data, so it is not committed or packaged.
+
+### Ask your own question (local server)
+
+```bash
+python scripts/serve_ui.py --open     # http://127.0.0.1:8765/#/ask, Ctrl+C stops it
+```
+
+The same page plus an "Ask" screen. Pick a request to start from (it brings the campaign, places and guardrail), write
+your question, change the budget, dates or limit, and read the plan, its evidence and the evaluator's findings. It
+takes the same options as `build_ui.py`, and `--port` and `--dry-run`.
+
+- It listens on 127.0.0.1 only. A question calls the model through the same `.env` as a run (about $0.001);
+  `--dry-run` calls none and shows the drafted plan, made without a model reading your question.
+- Questions are recorded under `runs/live/`, never in `output.csv`, the scored traces or the reports.
+- It plans budgets; it is not a general chat, and it keeps no memory of earlier questions.
+- A restriction that names an ad or scope ID ("fund only ad_13") is held by code once the model has read it. Looser
+  ones ("only Boston") rest on the model, so check the booking.
 
 ## Cost and nondeterminism
 
