@@ -158,3 +158,56 @@ def test_a_refused_run_leaves_no_older_archive_behind(tmp_path, capsys):
     done = main(["--run-dir", str(run_dir), "--dataset-dir", str(dataset), "--output", str(tmp_path / "none.csv"),
                  "--stage", str(tmp_path / "submission-stage"), "--zip", str(archive)])
     assert done == 1 and not archive.exists() and "none.csv" in capsys.readouterr().err
+
+
+def test_only_solution_file_types_are_staged(tmp_path):
+    code, run_dir = project(tmp_path)
+    wanted = ("scripts/ui/page.html", "scripts/ui/app.js", "scripts/ui/app.css", "tests/fixtures/families/a.json")
+    stray = ("tests/prod.env", "scripts/secrets.env", "scripts/credentials.json", "scripts/.claude/settings.local.json",
+             "scripts/id_rsa", "scripts/cert.p12", "scripts/log.txt.bak", "tests/copy.sqlite3", "tests/.coverage",
+             "evaluation/results.json", "evaluation/notes.md", "campaign_agent/notes.md", "tests/dump.json")
+    for name in (*wanted, *stray):
+        write(code / name)
+    staged = set(stage(code, run_dir, tmp_path / "stage"))
+    assert set(wanted) <= staged
+    assert staged & set(stray) == set()
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_the_configured_key_is_found_whatever_its_shape(tmp_path, encoding):
+    code, run_dir = project(tmp_path)
+    key = "odd-provider-token-" + "Zz9"
+    (code / "README.md").write_text(f"token {key}", encoding=encoding)
+    stage(code, run_dir, tmp_path / "stage")
+    found = " ".join(problems_in(tmp_path / "stage", key))
+    assert "README.md" in found and key not in found
+
+
+@pytest.mark.parametrize("prefix", ["/d", "/mnt/d", "D:"])
+def test_every_spelling_of_the_repository_path_is_found(tmp_path, prefix):
+    from campaign_agent.config import CODE_DIR
+
+    code, run_dir = project(tmp_path)
+    repository = CODE_DIR.parent
+    write(code / "README.md", "see " + prefix + repository.as_posix().removeprefix(repository.drive))
+    stage(code, run_dir, tmp_path / "stage")
+    assert "README.md" in " ".join(problems_in(tmp_path / "stage"))
+
+
+def test_a_refused_stage_is_removed_and_the_configured_key_is_what_refuses_it(tmp_path, monkeypatch, capsys):
+    from campaign_agent.llm import env
+    from scripts.package import main
+
+    code, run_dir, dataset, output = finished_run(tmp_path, "case_101")
+    key = "odd-provider-token-" + "Zz9"
+    write(code / "README.md", f"token {key}")
+    for name in ("evaluation.md", "usage_report.md"):
+        write(code / "evaluation" / name, "# report\n")
+    monkeypatch.setattr(env, "_read_env_file", lambda path: {"OPENAI_API_KEY": key})
+    monkeypatch.setattr("campaign_agent.config.CODE_DIR", code)
+    archive, staged = tmp_path / "code.zip", tmp_path / "submission-stage"
+    done = main(["--run-dir", str(run_dir), "--dataset-dir", str(dataset), "--output", str(output),
+                 "--stage", str(staged), "--zip", str(archive)])
+    said = capsys.readouterr().err
+    assert done == 1 and not staged.exists() and not archive.exists()
+    assert "API key" in said and key not in said

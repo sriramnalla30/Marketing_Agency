@@ -7,6 +7,7 @@ python code/evaluation/main.py --self-test
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import tempfile
@@ -152,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     results = Path(args.json).resolve() if args.json else paths.runs_dir / "eval" / "results.json"
     results.parent.mkdir(parents=True, exist_ok=True)
     document = {"profile": args.profile, "output": str(paths.output), "requests": str(requests_path),
+                "output_sha256": hashlib.sha256(paths.output.read_bytes()).hexdigest(),
                 "summary": summary, "findings": [f.to_dict() for f in findings]}
     results.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", errors="backslashreplace",
                       newline="\n")

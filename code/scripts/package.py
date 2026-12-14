@@ -23,20 +23,59 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from campaign_agent import config  # noqa: E402
 from campaign_agent.data.store import read_csv  # noqa: E402
+from campaign_agent.llm.env import load_settings  # noqa: E402
 
 TOP_FILES = ("README.md", "main.py", "requirements.txt", ".env.example", "pytest.ini")
 FOLDERS = ("campaign_agent", "evaluation", "prompts", "scripts", "tests")
 SKIPPED = {"__pycache__", ".pytest_cache"}
+# What a folder of the solution is made of. Anything else found there is left behind.
+ALLOWED = {"campaign_agent": {".py"}, "evaluation": {".py", ".md"}, "prompts": {".txt", ".md"},
+           "scripts": {".py", ".html", ".js", ".css"}, "tests": {".py", ".json"}}
+REPORTS = {"evaluation.md", "usage_report.md"}
 NEVER = {".log", ".sqlite", ".db", ".zip", ".pem", ".key"}  # suffixes that are not part of the solution
 MARKER = ".staged-by-package"  # only a folder holding this is ever cleared
 # A real key has a long unbroken tail; "sk-test-never-written" in the tests does not.
-KEYS = re.compile("sk-" + r"(?:(?:air|ant)-[A-Za-z0-9_\-]{8,}|(?:proj-)?[A-Za-z0-9]{24,})")
+KEYS = re.compile("sk-" + r"(?:(?:air|ant|proj|svcacct|or-v1)-[A-Za-z0-9_\-]{8,}|[A-Za-z0-9]{24,})")
 
 
 def _private(path: Path) -> bool:
     """An environment file, a log or a database: never staged, wherever it lies."""
     name = path.name.lower()
     return ((name.startswith(".env") and name != ".env.example") or name == "log.txt" or path.suffix.lower() in NEVER)
+
+
+def configured_key() -> str:
+    """The key the agent would use, so that a file holding it is refused whatever its shape. Never printed."""
+    return load_settings().api_key
+
+
+def holds_key(data: bytes, key: str) -> bool:
+    if KEYS.search(data.decode("utf-8", "replace")):
+        return True
+    return len(key) >= 8 and any(key.encode(encoding) in data for encoding in ("utf-8", "utf-16-le", "utf-16-be"))
+
+
+def local_places(*more: Path) -> set[str]:
+    """How a file may spell this computer's home folder, this repository or the folders given, lower-cased.
+    The drive is left off, so that D:/..., /d/... and /mnt/d/... are all found."""
+    forms: set[str] = set()
+    for place in (Path.home(), config.CODE_DIR.parent, *more):
+        if len(Path(place).parts) < 3:  # a root, or a folder right under it, names nobody
+            continue
+        tail = Path(place).as_posix().removeprefix(Path(place).drive)
+        forms |= {tail, tail.replace("/", "\\"), tail.replace("/", "\\\\")}
+    return {form.lower() for form in forms}
+
+
+def _belongs(path: Path, relative: Path) -> bool:
+    folder, suffix = relative.parts[0], path.suffix.lower()
+    if _private(path) or any(part in SKIPPED or part.startswith(".") for part in relative.parts):
+        return False
+    if suffix not in ALLOWED[folder]:
+        return False
+    if folder == "evaluation" and suffix == ".md":
+        return path.name in REPORTS
+    return not (folder == "tests" and suffix == ".json" and relative.parts[1] != "fixtures")
 
 
 def stage(code_dir: Path, run_dir: Path, stage_dir: Path) -> list[str]:
@@ -54,7 +93,7 @@ def stage(code_dir: Path, run_dir: Path, stage_dir: Path) -> list[str]:
     wanted = [code_dir / name for name in TOP_FILES]
     for folder in FOLDERS:
         wanted += [path for path in (code_dir / folder).rglob("*")
-                   if path.is_file() and path.suffix != ".pyc" and not SKIPPED & set(path.parts) and not _private(path)]
+                   if path.is_file() and _belongs(path, path.relative_to(code_dir))]
     staged = []
     for source in wanted:
         if not source.is_file():
@@ -110,18 +149,17 @@ def _staged_files(stage_dir: Path) -> list[Path]:
     return sorted(p for p in Path(stage_dir).rglob("*") if p.is_file() and p.name != MARKER)
 
 
-def problems_in(stage_dir: Path) -> list[str]:
+def problems_in(stage_dir: Path, key: str = "") -> list[str]:
     """Files that must not be uploaded as they are. The message never repeats what was found."""
-    local = (Path.home(), config.CODE_DIR.parent)
-    places = {form for place in local
-              for form in (str(place), str(place).replace("\\", "\\\\"), place.as_posix())}
+    places = local_places()
     found = []
     for path in _staged_files(stage_dir):
         name = path.relative_to(stage_dir).as_posix()
-        text = path.read_bytes().decode("utf-8", "replace")
-        if KEYS.search(text):
+        data = path.read_bytes()
+        if holds_key(data, key):
             found.append(f"{name}: holds something that looks like an API key")
-        if any(place.lower() in text.lower() for place in places):
+        text = data.decode("utf-8", "replace").lower()
+        if any(place in text for place in places):
             found.append(f"{name}: holds a path of this computer")
     return found
 
@@ -170,8 +208,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     staged = stage(config.CODE_DIR, Path(args.run_dir), Path(args.stage))
-    problems = problems_in(Path(args.stage))
+    problems = problems_in(Path(args.stage), configured_key())
     if problems:
+        shutil.rmtree(args.stage)  # a refused stage must not be left where it could be zipped by hand
         print("not packaged:\n  " + "\n  ".join(problems[:20]), file=sys.stderr)
         return 1
     make_zip(Path(args.stage), Path(args.zip))
