@@ -20,7 +20,7 @@ cp .env.example .env          # then fill it in
 
 | Variable | Meaning |
 |---|---|
-| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | Any OpenAI-compatible endpoint (AIRouter was used) |
+| `OPENAI_API_KEY`, `OPENAI_BASE_URL` | Any OpenAI-compatible endpoint (AIRouter was used). Set both here: a key left in the shell is otherwise sent to the endpoint named in `.env` |
 | `LLM_MODEL_TEXT` | Model that reads requests and reviews plans |
 | `LLM_MODEL_VISION` | Model that looks at images and video frames (default: the text model) |
 | `LLM_MODEL_ESCALATE` | Model tried after two rejected plans (default: the text model) |
@@ -107,6 +107,19 @@ A case fails on any error; warnings are listed per case. Exit code 1 means there
 It writes [`evaluation/evaluation.md`](evaluation/evaluation.md) (one verdict per case) and
 [`evaluation/usage_report.md`](evaluation/usage_report.md) (calls, tokens and cost, built from the traces).
 `--self-test` breaks copies of the samples on purpose and checks that each break is caught.
+
+## Campaign Desk (read-only page)
+
+A single HTML file that shows the output, each case's evidence and agent trace, the evaluator's findings and the
+cost. It opens straight from disk, needs no server or network, and writes nothing back. Run from `code/`:
+
+```bash
+python evaluation/main.py --output ../output.csv --traces runs/marketing_requests
+python scripts/build_ui.py            # then open runs/ui/index.html
+```
+
+The builder takes `--output`, `--runs-dir`, `--eval-json`, `--dataset-dir`, `--requests`, `--samples` and `--out`;
+the defaults are the scored run. The built page holds campaign data, so it is not committed or packaged.
 
 ## Cost and nondeterminism
 
