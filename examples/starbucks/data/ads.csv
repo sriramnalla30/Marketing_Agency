@@ -1,0 +1,11 @@
+ad_id,campaign_id,ad_source,brand,family,cta,ad_copy,media_path
+ad_12,campaign_03,campaign,Starbucks,Text only,Install Now,On a tight break? Order in the Starbucks app and choose a pickup time at a participating store.,
+ad_13,campaign_03,campaign,Starbucks,Pickup-time video,Install Now,On a tight break? Order in the Starbucks app and choose a pickup time at a participating store.,media/starbucks/scheduled-pickup-1094349916323568.mp4
+ad_14,campaign_03,campaign,Starbucks,Rewards video,Install Now,"Order ahead in the Starbucks app, pay the way you prefer, and earn Starbucks Rewards on eligible orders.",media/starbucks/payment-and-rewards-1154833236943632.mp4
+ad_15,campaign_03,campaign,Starbucks,Pickup-time video,Install Now,Need a coffee break? We've got you. Order in the app and pick the time that works for you.,media/starbucks/scheduled-pickup-1094349916323568.mp4
+ad_16,campaign_03,campaign,Starbucks,Rewards video,Install Now,"Order in the app and pay your way: App, cash or card. Whatever you use, you earn Rewards. 🤩",media/starbucks/payment-and-rewards-1154833236943632.mp4
+ad_17,campaign_03,peer,Dunkin’,Peer ad (Dunkin'),,"Everything you want in one breakfast deal: a bacon, egg & cheese, medium coffee, and six hash browns for $6. Only at Dunkin'.",media/dunkin/app-linked-breakfast-bundle-preview-3066598337020872.jpg
+ad_146,campaign_03,campaign,Starbucks,Pickup-time video,Install Now,"Choose a pickup time in the Starbucks app before you leave.
+On a tight break? Order in the Starbucks app and choose a pickup time at a participating store.",media/starbucks/scheduled-pickup-1094349916323568.mp4
+ad_192,campaign_03,campaign,Starbucks,Pickup-time video,Learn More,Order in the Starbucks app and choose a pickup time at a participating store.,media/starbucks/scheduled-pickup-1094349916323568.mp4
+ad_193,campaign_03,campaign,Starbucks,Pickup-time video,Install Now,Order in the Starbucks app and choose a pickup time at a participating store.,media/starbucks/scheduled-pickup-1094349916323568.mp4

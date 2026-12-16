@@ -1,0 +1,82 @@
+delivery_id,case_id,scope_id,peer,ad_id,family,country,region,platform,audience,eligible,delivery_date,impressions,clicks,interactions,video_starts,spend_usd,installs,first_orders,first_orders_first_report,result_reported_on,revised,uninstalled,uninstall_base,unique,cost_per_first_order,uninstall_rate_pct
+delivery_535,case_412,scope_135,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users browsing pickup at nearby Starbucks stores,1,2025-11-24,65041,3190,3980,4856,880.16,1030,104,104,2025-11-28,0,88,1008,1,8.46,8.7
+delivery_536,case_412,scope_135,0,ad_146,Pickup-time video,US,Seattle,Facebook,iPhone users browsing pickup at nearby Starbucks stores,1,2025-11-24,39023,2222,2790,4408,528.08,843,48,48,2025-11-28,0,32,400,1,11.0,8.0
+delivery_537,case_412,scope_135,0,ad_146,Pickup-time video,US,Seattle,Facebook,iPhone users browsing pickup at nearby Starbucks stores,1,2025-11-24,26018,1935,2435,3288,352.08,592,144,144,2025-11-28,0,32,320,1,2.44,10.0
+delivery_538,case_412,scope_136,0,ad_12,Text only,US,Boston,Facebook,iPhone users browsing pickup at nearby Starbucks stores,0,2025-11-24,58047,2928,3524,,792.56,1141,232,232,2025-11-28,0,88,960,1,3.42,9.2
+delivery_539,case_219,scope_137,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users browsing pickup at nearby Starbucks stores,1,2025-12-04,65041,3190,3980,4856,880.16,1030,104,104,2025-12-08,0,88,1008,1,8.46,8.7
+delivery_540,case_219,scope_137,0,ad_146,Pickup-time video,US,Seattle,Facebook,iPhone users browsing pickup at nearby Starbucks stores,1,2025-12-04,39023,2222,2790,4408,528.08,843,48,48,2025-12-08,0,32,400,1,11.0,8.0
+delivery_541,case_219,scope_139,0,ad_146,Pickup-time video,US,Seattle,Facebook,Open prospecting outside the assigned eligibility cohort,0,2025-12-04,26018,1935,2435,3288,352.08,592,144,144,2025-12-08,0,32,320,1,2.44,10.0
+delivery_542,case_219,scope_138,0,ad_12,Text only,US,Boston,Facebook,iPhone users browsing pickup at nearby Starbucks stores,0,2025-12-04,59268,2934,4014,,748.0,960,232,232,2025-12-08,0,88,960,1,3.22,9.2
+delivery_1221,case_520,scope_596,0,ad_13,Pickup-time video,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-04-02,72430,2107,2864,11263,811.3,798,91,161,2026-04-12,1,63,798,1,8.92,7.9
+delivery_1222,case_520,scope_596,0,ad_12,Text only,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-04-02,71629,2990,3564,,811.3,490,119,119,2026-04-06,0,35,490,1,6.82,7.1
+delivery_1223,case_520,scope_597,0,ad_13,Pickup-time video,CA,Vancouver,Facebook,New iPhone customers checking the Starbucks Rewards offer,0,2026-04-02,77304,3110,3650,24430,811.3,616,196,196,2026-04-06,0,42,616,1,4.14,6.8
+delivery_2314,case_570,scope_1336,0,ad_146,Pickup-time video,US,Boston,Facebook,iPhone users looking for coffee they can order ahead,0,2026-04-05,61124,2515,3119,9296,827.84,600,152,152,2026-04-09,0,44,600,1,5.45,7.3
+delivery_2099,case_236,scope_1180,0,ad_146,Pickup-time video,US,Boston,Facebook,iPhone users looking for coffee they can order ahead,0,2026-04-07,50387,1987,2682,9296,753.52,750,152,152,2026-04-11,0,55,750,1,4.96,7.3
+delivery_2312,case_570,scope_1335,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users looking for coffee they can order ahead,1,2026-04-19,53830,1345,2030,12736,732.08,306,104,104,2026-04-23,0,24,306,1,7.04,7.8
+delivery_2313,case_570,scope_1335,0,ad_12,Text only,US,Seattle,Facebook,iPhone users looking for coffee they can order ahead,1,2026-04-19,56746,1266,1789,,732.08,322,104,104,2026-04-23,0,21,322,1,7.04,6.5
+delivery_2097,case_236,scope_1179,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users looking for coffee they can order ahead,1,2026-04-21,54207,1683,2106,12736,666.32,408,104,104,2026-04-25,0,32,408,1,6.41,7.8
+delivery_2098,case_236,scope_1179,0,ad_12,Text only,US,Seattle,Facebook,iPhone users looking for coffee they can order ahead,1,2026-04-21,38848,1136,1583,,666.32,368,104,104,2026-04-25,0,24,368,1,6.41,6.5
+delivery_2217,case_377,scope_1267,0,ad_12,Text only,US,Boston,Facebook,New iPhone customers checking the Starbucks Rewards offer,0,2026-04-28,117132,4847,7074,,1666.08,1651,480,480,2026-05-02,0,130,1651,1,3.47,7.9
+delivery_2347,case_601,scope_1362,0,ad_12,Text only,US,Boston,Facebook,New iPhone customers checking the Starbucks Rewards offer,0,2026-04-28,67237,2699,3790,,862.96,1016,240,240,2026-05-02,0,80,1016,1,3.6,7.9
+delivery_1762,case_467,scope_945,0,ad_13,Pickup-time video,US,Seattle,Facebook,Nearby iPhone users who checked store hours before their commute,1,2026-05-12,73688,2187,3115,27280,1320.44,729,209,209,2026-05-16,0,54,729,1,6.32,7.4
+delivery_1763,case_467,scope_946,0,ad_12,Text only,US,Boston,Facebook,Nearby iPhone users who checked store hours before their commute,1,2026-05-12,82749,1989,2943,,1320.44,341,143,143,2026-05-16,0,22,341,1,9.23,6.5
+delivery_45,case_04,scope_69,0,ad_14,Rewards video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-13,5689,147,173,567,64.0,38,19,19,2026-05-17,0,7,38,1,3.37,18.4
+delivery_46,case_04,scope_69,0,ad_16,Rewards video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-13,7490,133,162,893,67.0,30,17,17,2026-05-17,0,1,30,1,3.94,3.3
+delivery_53,case_04,scope_32,0,ad_14,Rewards video,US,Seattle,Facebook,existing app users browsing afternoon pickup offers,0,2026-05-13,6725,116,131,853,78.0,32,21,21,2026-05-17,0,1,32,1,3.71,3.1
+delivery_56,case_04,scope_103,0,ad_12,Text only,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-13,6640,118,143,,73.0,40,17,17,2026-05-17,0,1,40,1,4.29,2.5
+delivery_57,case_04,scope_103,0,ad_15,Pickup-time video,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-13,5285,73,87,1034,78.0,30,12,12,2026-05-17,0,0,30,1,6.5,0.0
+delivery_59,case_04,scope_103,0,ad_14,Rewards video,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-13,8259,111,123,1020,72.0,36,7,7,2026-05-17,0,1,36,1,10.29,2.8
+delivery_62,case_04,scope_04,0,ad_13,Pickup-time video,US,Boston,Facebook,commuters who have already placed an app order,0,2026-05-13,9018,158,174,970,54.0,52,22,22,2026-05-17,0,1,52,1,2.45,1.9
+delivery_64,case_04,scope_04,0,ad_14,Rewards video,US,Boston,Facebook,commuters who have already placed an app order,0,2026-05-13,7733,186,192,576,72.0,46,16,16,2026-05-17,0,1,46,1,4.5,2.2
+delivery_47,case_04,scope_69,0,ad_15,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-14,4659,62,79,738,76.0,48,13,13,2026-05-18,0,0,48,1,5.85,0.0
+delivery_50,case_04,scope_32,0,ad_13,Pickup-time video,US,Seattle,Facebook,existing app users browsing afternoon pickup offers,0,2026-05-14,6434,110,134,508,78.0,36,30,30,2026-05-18,0,7,36,1,2.6,19.4
+delivery_55,case_04,scope_103,0,ad_13,Pickup-time video,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-14,5671,78,84,1100,80.0,29,18,18,2026-05-18,0,5,29,1,4.44,17.2
+delivery_58,case_04,scope_103,0,ad_16,Rewards video,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-14,5050,130,142,1092,55.0,47,11,11,2026-05-18,0,1,47,1,5.0,2.1
+delivery_63,case_04,scope_04,0,ad_12,Text only,US,Boston,Facebook,commuters who have already placed an app order,0,2026-05-14,6152,189,214,,75.0,42,20,20,2026-05-18,0,1,42,1,3.75,2.4
+delivery_1664,case_367,scope_879,0,ad_13,Pickup-time video,US,Seattle,Facebook,Nearby iPhone users who checked store hours before their commute,1,2026-05-15,62703,1646,2213,17360,742.91,567,133,133,2026-05-19,0,42,567,1,5.59,7.4
+delivery_1665,case_367,scope_880,0,ad_12,Text only,US,Boston,Facebook,Nearby iPhone users who checked store hours before their commute,1,2026-05-15,59982,1490,1844,,742.91,217,91,91,2026-05-19,0,14,217,1,8.16,6.5
+delivery_48,case_04,scope_69,0,ad_13,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-15,3185,98,106,519,62.0,39,10,10,2026-05-19,0,1,39,1,6.2,2.6
+delivery_49,case_04,scope_69,0,ad_12,Text only,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-15,8222,109,141,,68.0,39,6,6,2026-05-19,0,1,39,1,11.33,2.6
+delivery_51,case_04,scope_32,0,ad_12,Text only,US,Seattle,Facebook,existing app users browsing afternoon pickup offers,0,2026-05-15,6511,116,133,,81.0,37,25,25,2026-05-19,0,1,37,1,3.24,2.7
+delivery_52,case_04,scope_32,0,ad_16,Rewards video,US,Seattle,Facebook,existing app users browsing afternoon pickup offers,0,2026-05-15,4761,154,162,749,59.0,37,24,24,2026-05-19,0,1,37,1,2.46,2.7
+delivery_54,case_04,scope_32,0,ad_15,Pickup-time video,US,Seattle,Facebook,existing app users browsing afternoon pickup offers,0,2026-05-15,3447,108,127,654,51.0,36,18,18,2026-05-19,0,1,36,1,2.83,2.8
+delivery_60,case_04,scope_04,0,ad_15,Pickup-time video,US,Boston,Facebook,commuters who have already placed an app order,0,2026-05-15,3518,112,122,491,71.0,39,30,30,2026-05-19,0,7,39,1,2.37,17.9
+delivery_61,case_04,scope_04,0,ad_16,Rewards video,US,Boston,Facebook,commuters who have already placed an app order,0,2026-05-15,4225,184,213,1107,50.0,51,25,25,2026-05-19,0,1,51,1,2.0,2.0
+delivery_1531,case_249,scope_792,0,ad_192,Pickup-time video,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-18,43178,1149,1779,9931,593.44,312,28,152,2026-06-05,1,16,312,1,21.19,5.1
+delivery_1532,case_249,scope_792,0,ad_193,Pickup-time video,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-18,45672,1561,2366,10505,593.44,535,38,88,2026-06-05,1,35,535,1,15.62,6.5
+delivery_1533,case_249,scope_793,0,ad_13,Pickup-time video,US,Seattle,Instagram,iPhone users who viewed the pickup menu near work,0,2026-05-18,44090,2762,3436,18072,593.44,1043,80,80,2026-05-22,0,84,1043,1,7.42,8.1
+delivery_1534,case_249,scope_793,0,ad_12,Text only,US,Seattle,Instagram,iPhone users who viewed the pickup menu near work,0,2026-05-18,42523,1403,1867,,593.44,462,184,184,2026-05-22,0,35,462,1,3.23,7.6
+delivery_1535,case_249,scope_794,0,ad_13,Pickup-time video,US,Boston,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-18,76369,2995,4142,14024,1582.56,760,176,176,2026-05-22,0,56,760,1,8.99,7.4
+delivery_1536,case_249,scope_794,0,ad_12,Text only,US,Boston,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-18,91884,1975,2559,,1121.04,400,248,248,2026-05-22,0,24,400,1,4.52,6.0
+delivery_1689,case_394,scope_896,0,ad_192,Pickup-time video,US,Seattle,Instagram,iPhone users who viewed the pickup menu near work,1,2026-05-18,43178,1149,1779,9931,593.44,596,28,40,2026-06-05,1,16,312,1,21.19,5.1
+delivery_1690,case_394,scope_896,0,ad_193,Pickup-time video,US,Seattle,Instagram,iPhone users who viewed the pickup menu near work,1,2026-05-18,45672,1561,2366,10505,593.44,264,38,92,2026-06-05,1,35,535,1,15.62,6.5
+delivery_1687,case_394,scope_895,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-19,20641,683,1041,5712,312.12,156,76,76,2026-05-23,0,8,156,1,4.11,5.1
+delivery_1688,case_394,scope_895,0,ad_12,Text only,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-19,24592,931,1348,,312.12,321,44,44,2026-05-23,0,21,321,1,7.09,6.5
+delivery_1691,case_394,scope_897,0,ad_13,Pickup-time video,US,Boston,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-19,49783,1783,2179,7012,832.32,380,88,88,2026-05-23,0,28,380,1,9.46,7.4
+delivery_1692,case_394,scope_897,0,ad_12,Text only,US,Boston,Facebook,iPhone users who viewed the pickup menu near work,0,2026-05-19,42265,1170,1393,,589.56,200,124,124,2026-05-23,0,12,200,1,4.75,6.0
+delivery_1178,case_477,scope_568,0,ad_13,Pickup-time video,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-22,79243,3149,3927,17699,1183.49,1254,143,253,2026-06-05,1,99,1254,1,8.28,7.9
+delivery_1179,case_477,scope_568,0,ad_12,Text only,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-22,86355,4379,5543,,1183.49,770,187,187,2026-05-28,0,55,770,1,6.33,7.1
+delivery_1180,case_477,scope_569,0,ad_13,Pickup-time video,CA,Vancouver,Facebook,New iPhone customers checking the Starbucks Rewards offer,0,2026-05-22,105281,4499,5392,38390,1183.49,968,308,308,2026-05-28,0,66,968,1,3.84,6.8
+delivery_756,case_293,scope_291,0,ad_13,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-22,5795,182,216,651,105.0,50,23,23,2026-05-26,0,4,50,1,4.57,8.0
+delivery_757,case_293,scope_292,0,ad_12,Text only,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-22,6205,221,255,,105.0,48,18,18,2026-05-26,0,4,48,1,5.83,8.3
+delivery_758,case_293,scope_291,0,ad_12,Text only,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-22,6615,260,294,,105.0,58,30,30,2026-05-26,0,7,58,1,3.5,12.1
+delivery_759,case_442,scope_293,0,ad_13,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-22,5795,182,216,651,105.0,50,23,23,2026-05-26,0,4,50,0,4.57,8.0
+delivery_760,case_442,scope_294,0,ad_12,Text only,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-22,6205,221,255,,105.0,48,18,18,2026-05-26,0,4,48,0,5.83,8.3
+delivery_761,case_442,scope_293,0,ad_12,Text only,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-22,6615,260,294,,105.0,58,30,30,2026-05-26,0,7,58,0,3.5,12.1
+delivery_861,case_87,scope_360,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-22,5365,260,324,1018,77.87,122,22,,2026-06-07,1,9,122,1,3.54,7.4
+delivery_862,case_87,scope_360,0,ad_12,Text only,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-22,6585,300,342,,77.87,102,13,13,2026-05-26,0,8,102,1,5.99,7.8
+delivery_863,case_102,scope_361,0,ad_13,Pickup-time video,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-22,5241,164,234,1018,73.99,122,22,,2026-06-01,1,9,122,1,3.36,7.4
+delivery_864,case_102,scope_361,0,ad_12,Text only,US,Seattle,Facebook,iPhone users who viewed the pickup menu near work,1,2026-05-22,5766,168,229,,73.99,51,13,13,2026-05-26,0,4,51,1,5.69,7.8
+delivery_01,case_01,scope_110,0,ad_13,Pickup-time video,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-26,6400,168,245,1040,72.0,25,12,12,2026-05-29,0,3,25,1,6.0,12.0
+delivery_02,case_01,scope_110,0,ad_12,Text only,US,Boston,Facebook,new eligible iPhone customers,1,2026-05-26,6400,132,164,,72.0,25,8,8,2026-05-29,0,1,25,1,9.0,4.0
+delivery_2215,case_377,scope_1266,0,ad_13,Pickup-time video,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-26,127728,1888,2784,23040,1414.72,598,320,320,2026-05-30,0,39,598,1,4.42,6.5
+delivery_2216,case_377,scope_1266,0,ad_12,Text only,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-26,100717,2694,3900,,1414.72,780,256,256,2026-05-30,0,60,780,1,5.53,7.7
+delivery_2345,case_601,scope_1361,0,ad_13,Pickup-time video,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-26,57496,944,1288,11520,732.72,368,160,160,2026-05-30,0,24,368,1,4.58,6.5
+delivery_2346,case_601,scope_1361,0,ad_12,Text only,US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,1,2026-05-26,42928,1038,1523,,732.72,403,128,128,2026-05-30,0,31,403,1,5.72,7.7
+delivery_03,case_01,scope_29,0,ad_13,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-27,7550,193,271,1180,90.0,30,15,15,2026-05-30,0,1,30,1,6.0,3.3
+delivery_04,case_01,scope_29,0,ad_12,Text only,US,Seattle,Facebook,new eligible iPhone customers,1,2026-05-31,7430,151,184,,90.0,28,9,9,2026-06-03,0,0,28,1,10.0,0.0
+delivery_520,case_34,scope_125,0,ad_13,Pickup-time video,US,Seattle,Facebook,new eligible iPhone customers,1,2026-06-05,6000,150,195,980,54.0,42,9,9,2026-06-13,0,3,42,1,6.0,7.1
+delivery_725,,scope_262,1,ad_17,Peer ad (Dunkin'),US,Providence,Instagram,new eligible iPhone customers,,2026-05-25,72900,1428,1944,,1058.64,,168,168,2026-05-28,0,48,252,1,6.3,19.0
+delivery_724,,scope_261,1,ad_17,Peer ad (Dunkin'),US,Boston,Facebook,new eligible iPhone customers,,2026-05-26,73965,2054,2925,,840.19,,156,156,2026-05-29,0,13,325,1,5.39,4.0
+delivery_2218,,scope_1265,1,ad_17,Peer ad (Dunkin'),US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,,2026-05-26,37016,808,1296,,555.2,,80,80,2026-05-29,0,,,1,6.94,
+delivery_2348,,scope_1360,1,ad_17,Peer ad (Dunkin'),US,Seattle,Facebook,New iPhone customers checking the Starbucks Rewards offer,,2026-05-26,32242,1134,1554,,486.43,,70,70,2026-05-29,0,,,1,6.95,

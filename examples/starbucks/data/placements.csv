@@ -1,0 +1,41 @@
+scope_id,case_id,country,region,audience,platform,channel,device,os,language,age_band,eligible,max_spend_usd
+scope_04,case_04,US,Boston,commuters who have already placed an app order,Facebook,facebook_feed,mobile,iOS,en-US,18+,0,
+scope_29,case_01,US,Seattle,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,,18+,1,110.0
+scope_32,case_04,US,Seattle,existing app users browsing afternoon pickup offers,Facebook,facebook_feed,mobile,iOS,en-US,18+,0,
+scope_69,case_04,US,Seattle,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,81.0
+scope_103,case_04,US,Boston,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,0.0
+scope_110,case_01,US,Boston,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,,18+,1,70.0
+scope_125,case_34,US,Seattle,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,0.0
+scope_135,case_412,US,Seattle,iPhone users browsing pickup at nearby Starbucks stores,Facebook,facebook_feed,mobile,iOS,en-US,25-34,1,130.0
+scope_136,case_412,US,Boston,iPhone users browsing pickup at nearby Starbucks stores,Facebook,facebook_feed,mobile,iOS,en-US,25-34,0,
+scope_137,case_219,US,Seattle,iPhone users browsing pickup at nearby Starbucks stores,Facebook,facebook_feed,mobile,iOS,en-US,25-34,1,130.0
+scope_138,case_219,US,Boston,iPhone users browsing pickup at nearby Starbucks stores,Facebook,facebook_feed,mobile,iOS,en-US,25-34,0,
+scope_139,case_219,US,Seattle,Open prospecting outside the assigned eligibility cohort,Facebook,facebook_feed,mobile,iOS,en-US,25-34,0,
+scope_291,case_293,US,Seattle,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,80.0
+scope_292,case_293,US,Boston,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,64.0
+scope_293,case_442,US,Seattle,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,80.0
+scope_294,case_442,US,Boston,new eligible iPhone customers,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,64.0
+scope_360,case_87,US,Seattle,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,1,130.0
+scope_361,case_102,US,Seattle,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,1,130.0
+scope_568,case_477,US,Seattle,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18-24,1,
+scope_569,case_477,CA,Vancouver,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18-24,0,
+scope_596,case_520,US,Seattle,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18-24,1,
+scope_597,case_520,CA,Vancouver,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18-24,0,
+scope_792,case_249,US,Seattle,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,1,130.0
+scope_793,case_249,US,Seattle,iPhone users who viewed the pickup menu near work,Instagram,instagram_feed,mobile,iOS,en-US,35-44,0,
+scope_794,case_249,US,Boston,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,0,
+scope_879,case_367,US,Seattle,Nearby iPhone users who checked store hours before their commute,Facebook,facebook_feed,mobile,iOS,en-US,25-44,1,130.0
+scope_880,case_367,US,Boston,Nearby iPhone users who checked store hours before their commute,Facebook,facebook_feed,mobile,iOS,en-US,25-44,1,130.0
+scope_895,case_394,US,Seattle,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,0,
+scope_896,case_394,US,Seattle,iPhone users who viewed the pickup menu near work,Instagram,instagram_feed,mobile,iOS,en-US,35-44,1,130.0
+scope_897,case_394,US,Boston,iPhone users who viewed the pickup menu near work,Facebook,facebook_feed,mobile,iOS,en-US,35-44,0,
+scope_945,case_467,US,Seattle,Nearby iPhone users who checked store hours before their commute,Facebook,facebook_feed,mobile,iOS,en-US,25-44,1,130.0
+scope_946,case_467,US,Boston,Nearby iPhone users who checked store hours before their commute,Facebook,facebook_feed,mobile,iOS,en-US,25-44,1,130.0
+scope_1179,case_236,US,Seattle,iPhone users looking for coffee they can order ahead,Facebook,facebook_feed,mobile,iOS,en-US,25-34,1,130.0
+scope_1180,case_236,US,Boston,iPhone users looking for coffee they can order ahead,Facebook,facebook_feed,mobile,iOS,en-US,25-34,0,
+scope_1266,case_377,US,Seattle,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,130.0
+scope_1267,case_377,US,Boston,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18+,0,
+scope_1335,case_570,US,Seattle,iPhone users looking for coffee they can order ahead,Facebook,facebook_feed,mobile,iOS,en-US,25-34,1,130.0
+scope_1336,case_570,US,Boston,iPhone users looking for coffee they can order ahead,Facebook,facebook_feed,mobile,iOS,en-US,25-34,0,
+scope_1361,case_601,US,Seattle,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18+,1,130.0
+scope_1362,case_601,US,Boston,New iPhone customers checking the Starbucks Rewards offer,Facebook,facebook_feed,mobile,iOS,en-US,18+,0,

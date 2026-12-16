@@ -1,9 +1,14 @@
-.venv/
+# Secrets and local environments
 .env
+.env.*
+!.env.example
+.venv/
+.claude/
+.playwright-mcp/
 __pycache__/
 .pytest_cache/
 
-# Development transcript, traces and generated submission files
+# Logs, traces and generated files
 log.txt
 agent-trace/
 *.zip
