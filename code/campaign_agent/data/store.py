@@ -32,7 +32,7 @@ DATE_COLUMNS = {
     "ab-test": "reported_on",
     "video-segment": "reported_on",
 }
-REQUEST_FILES = (("scored", "marketing_requests.csv"), ("sample", "sample_marketing_requests.csv"))
+REQUEST_FILES = (("open", "marketing_requests.csv"), ("sample", "sample_marketing_requests.csv"))
 NUMERIC_REQUEST_FIELDS = ("budget_usd", "outcome_value_usd", "incentive_cost_usd", "secondary_limit_pct")
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 CAMPAIGN_ID_LINE = re.compile(r"\*\*Campaign ID\*\*\W*?`(campaign_\d+)`")
@@ -139,7 +139,7 @@ class EvidenceStore:
         _trace(trace, "request", {"case_id": case_id}, [case_id])
         return request
 
-    def case_ids(self, split: str = "scored", trace: list | None = None) -> list[str]:
+    def case_ids(self, split: str = "open", trace: list | None = None) -> list[str]:
         ids = sorted((c for c, r in self._requests.items() if split in ("all", r["split"])), key=id_number)
         _trace(trace, "case_ids", {"split": split}, ids)
         return ids

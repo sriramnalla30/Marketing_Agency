@@ -53,7 +53,7 @@ def plan(store, case_id, **overrides):
 
 @pytest.fixture
 def judge(store, request_rows, tmp_path):
-    def run(*rows, profile="submission", case_ids=None):
+    def run(*rows, profile="release", case_ids=None):
         path = tmp_path / "output.csv"
         path.write_bytes(serialise(HEADER, list(rows)))
         ids = case_ids or list(dict.fromkeys(r["case_id"] for r in rows))
@@ -85,9 +85,9 @@ def test_samples_have_no_errors(store, sample_output, sample_requests):
     assert [f for f in findings if f.severity == "error"] == []
 
 
-def test_lf_rewrite_of_samples_is_clean_for_submission(store, sample_output, sample_requests, tmp_path):
+def test_lf_rewrite_of_samples_is_clean_for_release(store, sample_output, sample_requests, tmp_path):
     path = build_mutation(None, sample_output, store, tmp_path)
-    assert not found(evaluate(store, path, sample_requests, "submission"))
+    assert not found(evaluate(store, path, sample_requests, "release"))
 
 
 def test_the_first_eleven_mutations():
@@ -284,7 +284,7 @@ def test_duplicate_and_unrequested_case_ids(store, judge):
 def test_unreadable_files(store, request_rows, tmp_path, data, check):
     path = tmp_path / "output.csv"
     path.write_bytes(data)
-    assert check in found(evaluate(store, path, [request_rows["case_01"]], "submission"))
+    assert check in found(evaluate(store, path, [request_rows["case_01"]], "release"))
 
 
 # ---- command line ---------------------------------------------------------
@@ -412,4 +412,4 @@ def test_a_single_cent_of_a_zero_budget_is_an_error(store, judge):
 def test_broken_quoting_is_reported(store, request_rows, tmp_path, rationale, damage):
     path = tmp_path / "output.csv"
     path.write_bytes(damage(serialise(HEADER, [plan(store, "case_01", rationale=rationale)])))
-    assert "C3" in found(evaluate(store, path, [request_rows["case_01"]], "submission"))
+    assert "C3" in found(evaluate(store, path, [request_rows["case_01"]], "release"))

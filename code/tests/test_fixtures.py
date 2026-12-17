@@ -1,4 +1,4 @@
-"""Rules stated only in words, on real scored cases. Expected amounts were worked out by hand from the data."""
+"""Rules stated only in words, on real open requests. Expected amounts were worked out by hand from the data."""
 import json
 from pathlib import Path
 

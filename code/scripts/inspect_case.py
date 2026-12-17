@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="Inspect case dossiers")
     parser.add_argument("case_id", nargs="?")
-    parser.add_argument("--all", action="store_true", help="every scored and sample case")
+    parser.add_argument("--all", action="store_true", help="every open and sample case")
     parser.add_argument("--summary", action="store_true", help="counts only")
     parser.add_argument("--stats", action="store_true", help="timing and size over all cases")
     parser.add_argument("--save", action="store_true", help="write the dossier JSON")

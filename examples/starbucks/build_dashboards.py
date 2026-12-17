@@ -1,6 +1,6 @@
 """Build the Starbucks learning dashboards from the project dataset.
 
-Reads the challenge repo's dataset/ folder (read-only), keeps only what belongs to the Starbucks campaign
+Reads the repository's dataset/ folder (read-only), keeps only what belongs to the Starbucks campaign
 (campaign_03), and writes, next to this file:
 
     data/    one CSV per table, Starbucks rows only, plus the brief
@@ -100,7 +100,7 @@ def build(repo: Path) -> dict:
 
     # -- requests (the questions) ----------------------------------------------------------------------------
     requests = []
-    for name, split in (("sample_marketing_requests.csv", "sample"), ("marketing_requests.csv", "scored")):
+    for name, split in (("sample_marketing_requests.csv", "sample"), ("marketing_requests.csv", "open")):
         for r in read_csv(dataset / name):
             if r["campaign_id"] == CAMPAIGN:
                 requests.append({**r, "split": split})
@@ -190,7 +190,7 @@ def build(repo: Path) -> dict:
         rec["uninstall_rate_pct"] = round(100 * rec["uninstalled"] / rec["uninstall_base"], 1) if rec["uninstall_base"] else None
         joined.append(rec)
 
-    # -- what the agent answered (scored cases) and the sample answers ---------------------------------
+    # -- what the agent answered (open requests) and the sample answers ---------------------------------
     def answers(path: Path, label: str) -> list[dict]:
         out = []
         if not path.exists():

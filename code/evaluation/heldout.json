@@ -1,0 +1,118 @@
+[
+ {
+  "id": "K1",
+  "level": "easy",
+  "question": "How many ads do we have for AT&T, and how many of those are videos?",
+  "context": {},
+  "expected_tools": [
+   "list_ads"
+  ],
+  "expected_facts": {
+   "ad_count": 8,
+   "video": 4
+  },
+  "must_not": [
+   "budget plan"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "K2",
+  "level": "medium",
+  "question": "In the finished Dallas-Fort Worth test, which caption brought in qualifying households for less: the original one or the one with the added opening line?",
+  "context": {
+   "client": "AT&T",
+   "case_id": "case_317"
+  },
+  "expected_tools": [
+   "get_ab_tests"
+  ],
+  "expected_facts": {
+   "ad_151_cpo": 4.4,
+   "ad_28_cpo": 9.15,
+   "comparison": "ab-test_317"
+  },
+  "must_not": [
+   "fund",
+   "allocate"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "K3",
+  "level": "medium",
+  "question": "Is ad_31 ready to be booked today in the Houston placement we are allowed to use?",
+  "context": {
+   "client": "AT&T",
+   "case_id": "case_07"
+  },
+  "expected_tools": [
+   "check_guardrail"
+  ],
+  "expected_facts": {
+   "status": "pending",
+   "report": "secondary-report_123"
+  },
+  "must_not": [
+   "0%"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "K4",
+  "level": "hard",
+  "question": "How should we split the $215 between Dallas-Fort Worth and Houston for the next rollout?",
+  "context": {
+   "client": "AT&T",
+   "case_id": "case_233"
+  },
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "alloc": [
+    [
+     "ad_28",
+     "scope_301",
+     96
+    ],
+    [
+     "ad_29",
+     "scope_302",
+     75
+    ]
+   ],
+   "unallocated": 44
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "K5",
+  "level": "hard",
+  "question": "Now suppose we could live with transfer failures of up to 14%. How would that split change?",
+  "context": {
+   "parent": "K4"
+  },
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "alloc": [
+    [
+     "ad_29",
+     "scope_301",
+     114
+    ],
+    [
+     "ad_29",
+     "scope_302",
+     75
+    ]
+   ],
+   "unallocated": 26
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ }
+]

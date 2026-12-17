@@ -157,7 +157,7 @@ def _arm_left_out(header, rows, store):
 MUTATIONS = (
     Mutation("header column order changed", "C1", "reference", _header_order),
     Mutation("one row deleted", "C2", "reference", _deleted_row),
-    Mutation("one record ends in CRLF", "C3", "submission", _one_crlf_record),
+    Mutation("one record ends in CRLF", "C3", "release", _one_crlf_record),
     Mutation("multi-line JSON cell", "C4", "reference", _multi_line_json),
     Mutation("unallocated does not reconcile", "C5", "reference", _budget_mismatch),
     Mutation("ad_12 raised above its limit", "I3", "reference", _over_ad_limit),

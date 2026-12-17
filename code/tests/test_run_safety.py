@@ -238,8 +238,8 @@ def test_the_scrubber_leaves_slashes_alone_when_a_base_folder_is_a_filesystem_ro
 
 
 def test_exit_code_is_1_when_a_case_is_degraded(dataset_dir, tmp_path, monkeypatch, capsys):
-    scored = read_csv(dataset_dir / "marketing_requests.csv")[1][0]["case_id"]
-    live(monkeypatch, Down(fake(), {scored}))
+    open_id = read_csv(dataset_dir / "marketing_requests.csv")[1][0]["case_id"]
+    live(monkeypatch, Down(fake(), {open_id}))
     monkeypatch.setattr(cli, "LLMClient", _quick)
     code = cli.main(["--dataset-dir", str(dataset_dir), "--runs-dir", str(tmp_path / "runs"), "--limit", "1"])
     assert code == 1 and "failed model call" in capsys.readouterr().err

@@ -239,8 +239,37 @@ def test_text_from_a_row_cannot_close_the_data_block(copy, dataset_dir):
     assert "<img src=x" not in copy.out.read_text(encoding="utf-8")
 
 
+def test_the_evaluator_page_lists_chat_sessions_and_no_longer_the_checks():
+    script = "".join(UI_DIR.joinpath(name).read_text(encoding="utf-8") for name in build_ui().SCRIPTS)
+    assert "Session ID" in script
+    for gone in ("By check", "Requests to look at first", "Agreement with the worked samples"):
+        assert gone not in script
+
+
+def test_ask_has_no_mode_switch_or_footer_note_and_the_box_has_a_moving_border():
+    script = "".join(UI_DIR.joinpath(name).read_text(encoding="utf-8") for name in build_ui().SCRIPTS)
+    for gone in ("desk-mode", "A live question may cost money", "This page talks only to the desk"):
+        assert gone not in script
+    style = UI_DIR.joinpath("app.css").read_text(encoding="utf-8")
+    assert "@keyframes flow" in style and "prefers-reduced-motion:no-preference" in style
+    assert "--dot:" in style and "radial-gradient(var(--dot)" in style
+
+
+def test_a_conversation_does_not_repeat_its_first_question_as_a_title():
+    script = "".join(UI_DIR.joinpath(name).read_text(encoding="utf-8") for name in build_ui().SCRIPTS)
+    style = UI_DIR.joinpath("app.css").read_text(encoding="utf-8")
+    assert "talk-title" not in script + style
+    assert re.search(r"\.talk-head\{[^}]*justify-content:flex-end", style)  # the one button stays at the right
+
+
+def test_an_open_artifact_reaches_the_right_edge_and_the_side_column_shows_no_scrollbar():
+    style = UI_DIR.joinpath("app.css").read_text(encoding="utf-8")
+    assert ".shell.wide{max-width:none}" in style
+    assert re.search(r"\.side\{[^}]*scrollbar-width:none", style)
+
+
 def test_the_script_never_builds_markup_from_data():
-    script = UI_DIR.joinpath("app.js").read_text(encoding="utf-8")
+    script = "".join(UI_DIR.joinpath(name).read_text(encoding="utf-8") for name in build_ui().SCRIPTS)
     for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
         assert unsafe not in script
 
@@ -377,3 +406,17 @@ def test_an_input_that_cannot_be_read_is_reported_without_a_traceback(copy, data
 
 def test_a_mistyped_samples_file_is_an_error(copy, dataset_dir, tmp_path):
     assert copy.build(dataset_dir, "--samples", str(tmp_path / "none.csv")) == 2 and not copy.out.exists()
+
+
+def test_a_turn_without_figures_is_not_shown_as_matched():
+    source = (UI_DIR / "agent.js").read_text(encoding="utf-8")
+    assert 'no_figures: "Not applicable (no figures stated)"' in source
+
+
+def test_the_sources_are_one_link_under_the_answer_and_the_actions_are_small_icons():
+    script = "".join(UI_DIR.joinpath(name).read_text(encoding="utf-8") for name in build_ui().SCRIPTS)
+    style = UI_DIR.joinpath("app.css").read_text(encoding="utf-8")
+    assert "sources-chip" not in script + style
+    for label in ("Copy answer", "Good answer", "Bad answer", "Ask again", "More actions", "Share chat", "Export",
+                  "Markdown", "JSON"):
+        assert label in script

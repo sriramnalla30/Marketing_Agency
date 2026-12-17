@@ -9,11 +9,10 @@ __pycache__/
 .pytest_cache/
 
 # Logs, traces and generated files
-log.txt
-agent-trace/
 *.zip
 /output.csv
-submission-stage/
+release-stage/
+dist/
 code/.cache/
 code/runs/
 code/traces/*

@@ -89,7 +89,7 @@ def trace_of(run_dir, case_id):
 
 
 def failures(store, path, requests):
-    return [f for f in evaluate(store, path, requests, "submission") if f.severity == "error"]
+    return [f for f in evaluate(store, path, requests, "release") if f.severity == "error"]
 
 
 def requests_for(dataset_dir, case_ids):
@@ -326,18 +326,18 @@ def test_a_dry_run_of_the_default_requests_never_writes_the_real_output_csv(stor
 
 def test_a_subset_run_keeps_request_order_and_stays_out_of_the_real_output_csv(dataset_dir, tmp_path):
     before, runs = real_output(), tmp_path / "runs"
-    scored = ids_in(dataset_dir / "marketing_requests.csv")
+    open_ids = ids_in(dataset_dir / "marketing_requests.csv")
     assert command(dataset_dir, tmp_path, "few", "--limit", "2") == 0
-    assert ids_in(runs / "few" / "output.csv") == scored[:2]
+    assert ids_in(runs / "few" / "output.csv") == open_ids[:2]
     assert command(dataset_dir, tmp_path, "few", "--limit", "2", "--resume") == 0
     assert read_json(runs / "few" / "summary.json")["resumed"] == 2
 
-    assert command(dataset_dir, tmp_path, "picked", "--cases", f"{scored[2]},{scored[0]}") == 0
-    assert ids_in(runs / "picked" / "output.csv") == [scored[0], scored[2]]
+    assert command(dataset_dir, tmp_path, "picked", "--cases", f"{open_ids[2]},{open_ids[0]}") == 0
+    assert ids_in(runs / "picked" / "output.csv") == [open_ids[0], open_ids[2]]
 
     chosen = tmp_path / "chosen.csv"
     assert command(dataset_dir, tmp_path, "named", "--limit", "1", "--output", str(chosen)) == 0
-    assert ids_in(chosen) == scored[:1]
+    assert ids_in(chosen) == open_ids[:1]
     assert real_output() == before
 
 

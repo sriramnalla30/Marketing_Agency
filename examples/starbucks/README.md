@@ -22,8 +22,8 @@ They open straight from disk: double-click `index.html`. No server, no internet,
 
 ## How to read the numbers
 
-- The dataset is read-only here; nothing in the challenge repo is changed.
+- The dataset is read-only here; nothing in the repository's data is changed.
 - Every request carries its own slice of evidence and many overlap, so totals describe the shape of the data, not one campaign's lifetime results. Exact repeats across requests are counted once unless you switch "Count repeated records" on.
 - Results are running totals; the latest report per record is used. Eight were revised after their first report (see the Performance page). A request may only use reports dated on or before its own cutoff.
-- Scored answers on `questions.html` come from the submission file `output.csv`; sample answers come from `dataset/sample_output.csv`.
+- Answers to open requests on `questions.html` come from the batch output file `output.csv`; sample answers come from `dataset/sample_output.csv`.
 - Colour means the same everywhere: blue is the pickup-time video, orange the rewards video, aqua the text-only ad. Shape is the city; a hollow mark is a record the request marks not eligible. Every chart has a Table view.

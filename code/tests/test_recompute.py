@@ -27,8 +27,8 @@ def reference(sample):
 
 @pytest.fixture
 def l4(store, dataset_dir, sample):
-    scored = read_csv(dataset_dir / "marketing_requests.csv")[1]
-    requests = {r["case_id"]: r for r in sample[2] + scored}
+    open_rows = read_csv(dataset_dir / "marketing_requests.csv")[1]
+    requests = {r["case_id"]: r for r in sample[2] + open_rows}
 
     def run(case_id, entries):
         row = OutputRow(case_id, {}, {"decision_metrics_json": entries})

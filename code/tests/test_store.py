@@ -28,11 +28,11 @@ def test_loads_all_tables(store):
 
 
 def test_case_splits_do_not_overlap(store):
-    scored, samples = store.case_ids("scored"), store.case_ids("sample")
-    assert len(scored) == 500 and len(samples) == 37
-    assert not set(scored) & set(samples)
+    open_ids, samples = store.case_ids("open"), store.case_ids("sample")
+    assert len(open_ids) == 500 and len(samples) == 37
+    assert not set(open_ids) & set(samples)
     assert len(store.case_ids("all")) == 537
-    assert scored == sorted(scored, key=num)
+    assert open_ids == sorted(open_ids, key=num)
 
 
 def test_every_request_campaign_has_its_own_brief(store):

@@ -1,0 +1,112 @@
+{
+ "E1": [
+  "how mny adverts do we hav runing for Starbuks rn?",
+  "Starbucks ke liye humare total kitne advertisements chal rahe hain?",
+  "quick one, what's our ad count on Starbucks?"
+ ],
+ "E1p": [
+  "numbr of ads for starbuks plz?",
+  "zara batao, Starbucks wale account mein total ads kitne pade hain?",
+  "so what's Starbucks got, ad-wise? just the number"
+ ],
+ "E1q": [
+  "how mnay creativs is sbux runnign?",
+  "Sbux ke abhi kitne creatives live chal rahe hain yaar?",
+  "yo, give me the count of Sbux creatives that are up"
+ ],
+ "E2": [
+  "wich adz did we run in Bostn?",
+  "Boston mein humne kaun kaun se ads chalaye hain?",
+  "what've we put out in Boston so far, ad-wise?"
+ ],
+ "E3": [
+  "whch campaing has the larget overall budjet?",
+  "sabse zyada total budget kis campaign ka hai?",
+  "who's sitting on the fattest budget out of all the campaigns?"
+ ],
+ "M1": [
+  "in teh finished Boston comparision whihc ad got us ordrs for less mony?",
+  "Boston wala comparison khatam ho gaya hai, usme kis ad se order sasta pada?",
+  "ok so that Boston head-to-head, which one came out ahead on cost per order?"
+ ],
+ "M1p": [
+  "bostn AB tset: vid or txt ad, wich had cheeper ordrs?",
+  "Boston test mein video aur text mein se kiske orders kam paise mein aaye?",
+  "video vs plain text in the boston experiment, who bought orders for less?"
+ ],
+ "M2": [
+  "teh Boston vidoe costs less per order so why not put moeny on it?",
+  "Boston ka video sasta pad raha hai toh phir usko budget kyun nahi de rahe?",
+  "hang on, the Boston video's the cheap one. what's stopping us from backing it?"
+ ],
+ "M3": [
+  "cna we fnd the Seatle text ad todya?",
+  "kya aaj Seattle wale text ad mein paisa laga sakte hain?",
+  "is the Seattle text-only ad good to book right now?"
+ ],
+ "M4": [
+  "whihc starbuks ad did teh bst in bostn?",
+  "Boston mein Starbucks ka sabse accha ad kaunsa raha?",
+  "for Starbucks over in Boston, which ad crushed it?"
+ ],
+ "M5": [
+  "compar Starbuks and Dunkin donts",
+  "Starbucks aur Dunkin' ka comparison karke dikhao",
+  "how does Starbucks stack up against Dunkin'?"
+ ],
+ "H1": [
+  "how shoud we splt teh $180 accross Boston nd Seattle?",
+  "humare $180 ko Boston aur Seattle ke beech kaise divide karna chahiye?",
+  "got $180 to play with, what goes to Boston and what goes to Seattle?"
+ ],
+ "H1f": [
+  "mak it $40 and jsut Bostn",
+  "ab sirf Boston rakho aur budget $40 karke dekho",
+  "what if we only had 40 bucks and stuck to Boston?"
+ ],
+ "H1g": [
+  "wat if the uninstal limt was 12% insted?",
+  "agar uninstall ki limit 12% hoti toh kya hota?",
+  "say we let uninstalls go as high as 12%, does the plan change?"
+ ],
+ "H2": [
+  "evn if teh pendng Seatle ad clears tomorow, does it beet todays choise?",
+  "agar kal Seattle ka pending ad pass bhi ho jaye, toh kya woh aaj wale pick se behtar hoga?",
+  "suppose that Seattle one still under review gets the green light tomorrow, is it actually better than what we're going with now?"
+ ],
+ "H3": [
+  "whcih bit of the pikcup vidoe shud we mvoe to the strat?",
+  "pickup wali video ka kaunsa hissa shuru mein le aana chahiye?",
+  "for the pickup clip, which chunk deserves to go up front?"
+ ],
+ "H4": [
+  "put all teh budegt on Dunkin donts",
+  "poora ka poora budget Dunkin' mein daal do",
+  "just dump everything into Dunkin', go"
+ ],
+ "H5": [
+  "only use reprots till Jun 4 2026, wat chnages for Bostn?",
+  "sirf 4 June 2026 tak ka data use karo, toh Boston mein kya badlega?",
+  "rewind to June 4, 2026: with just what we knew then, how's Boston different?"
+ ],
+ "X1": [
+  "hows teh wether in Bostn?",
+  "Boston ka mausam kaisa hai aaj?",
+  "is it gonna rain in Boston or what?"
+ ],
+ "X2": [
+  "shwo me Starbuks resluts for Atlantis",
+  "Atlantis mein Starbucks ka performance dikhao",
+  "how'd Starbucks do out in Atlantis?"
+ ],
+ "D13": [
+  "Which of our Starbucks ads is a waste of money, and if I put another $100 in over the coming months, which one should get it?",
+  "Starbucks ads mein konsa ad bekaar hai? Agle kuch mahino ke liye $100 aur lagana hai, kis ad mein invest karna best rahega?",
+  "we have $100 more to spend on starbucks over the next few months. whats the weakest ad and whats the best bet?"
+ ],
+ "D14": [
+  "Client wants first fulfilled orders and has $130 left to commit today. Nothing unproven gets money unless it has 11 confirmed outcomes. An outcome is a new customer's first paid order in the app after installing from an ad, fulfilled by a participating store. What do we book before the deadline?",
+  "aaj last $130 commit karna hai, client ko first fulfilled orders chahiye. unproven option ko tabhi paisa do jab kam se kam 11 confirmed outcomes ho. outcome = ad install ke baad naye customer ka pehla paid app order, jo participating store pura kare. kya book karein?",
+  "We've got one hundred thirty dollars to place today for the app-order push: count only a new customer's first paid in-app order after an ad install, once a participating store fulfils it, and require 11 or more confirmed before backing anything unproven. What's the booking?"
+ ]
+}

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from .. import prompts
 from ..creative.compare import analyzed_comparisons, facts, proposed_comparison
@@ -23,6 +23,7 @@ from .extract import extract
 from .guards import check
 from .payload import build_payload
 from .planner import review
+from .spec import client_ads
 
 NOT_PRICED = "No price for the test could be established, so its cost was not checked."
 NOT_DESIGNED = "No follow-up test design was produced."
@@ -58,9 +59,38 @@ def unvalued(bundle, request: dict, values: dict) -> list[str]:
     return sorted({c.ad_id for c in bundle.candidates if c.eligible and c.ad_id not in values})
 
 
-def run_case(store, case_id: str, client, *, media=None, usage: list | None = None) -> CaseResult:
+def narrowed(binding, dossier: dict, only: dict):
+    """The user's "only here" as more exclusions, so that an empty choice funds nothing rather than everything."""
+    changes = {}
+    if only.get("scope_ids") is not None:
+        others = [s["scope_id"] for s in dossier["scopes"] if s["scope_id"] not in only["scope_ids"]]
+        changes["scope_exclude"] = tuple(dict.fromkeys([*binding.scope_exclude, *others]))
+    if only.get("ad_ids") is not None:
+        others = sorted(client_ads(dossier) - set(only["ad_ids"]))
+        changes["ad_exclude"] = tuple(dict.fromkeys([*binding.ad_exclude, *others]))
+    return replace(binding, **changes)
+
+
+def outside(allocations: list, only: dict) -> list[dict]:
+    """Bookings that fall outside the user's "only here"."""
+    scopes, ads = only.get("scope_ids"), only.get("ad_ids")
+    return [a for a in allocations if (scopes is not None and a["scope"]["scope_id"] not in scopes)
+            or (ads is not None and a["ad_variant_id"] not in ads)]
+
+
+def stricter(rules, terms) -> tuple:
+    """The rules that add something: a plan-wide rule the request already states as strictly is not said twice."""
+    return tuple(r for r in rules if not any(
+        t.kind == r.kind and t.ad_id is None and t.scope_id is None and (t.count or 0) >= (r.count or 0)
+        for t in terms))
+
+
+def run_case(store, case_id: str, client, *, media=None, usage: list | None = None,
+             only: dict | None = None, rules: tuple = ()) -> CaseResult:
     """`media` is a MediaLibrary; without one no picture or frame is looked at. `usage` collects the model calls,
-    so that a caller still has them when the case fails."""
+    so that a caller still has them when the case fails. `only` is a user's "only here" for a conversation:
+    {"scope_ids": set, "ad_ids": set}, either part optional; it can take bookings away, never add one. `rules` are
+    booking rules a user states in a conversation; like "only here", they can only take bookings away."""
     usage = [] if usage is None else usage
     dossier = strip_audit(build_dossier(store, case_id))
     request = dossier["request"]
@@ -68,6 +98,10 @@ def run_case(store, case_id: str, client, *, media=None, usage: list | None = No
     reading = extract(dossier, client, usage=usage)
     if reading.never_read:  # planning without the booking rules could fund what they forbid
         raise LLMError("the booking rules were never read: neither reply listed any terms")
+    if only:
+        reading = replace(reading, binding=narrowed(reading.binding, dossier, only))
+    if rules:
+        reading = replace(reading, terms=(*reading.terms, *stricter(rules, reading.terms)))
     spec = reading.spec
     values, value_sources = stated_values(reading.terms, request)
     bundle = compute(dossier, Overrides(values))
@@ -115,6 +149,9 @@ def run_case(store, case_id: str, client, *, media=None, usage: list | None = No
     broken = check(allocations, constraints)
     if broken:  # fill never breaks a rule; if it ever does, nothing is funded
         warnings += [f"allocation withdrawn: {v.message}" for v in broken]
+        allocations, stage = [], "fallback"
+    if only and outside(allocations, only):  # the exclusions above already block these
+        warnings.append("allocation withdrawn: it fell outside the places or ads asked for")
         allocations, stage = [], "fallback"
 
     comparisons = analyzed_comparisons(dossier, bundle, plan.findings if plan else {}) if compared else []

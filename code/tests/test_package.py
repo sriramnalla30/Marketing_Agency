@@ -1,4 +1,4 @@
-"""Packaging: what goes into code.zip, what must never, and the clean-folder run. No model."""
+"""Packaging: what goes into campaign-desk.zip, what must never, and the clean-folder run. No model."""
 import json
 import zipfile
 from pathlib import Path
@@ -72,8 +72,8 @@ def test_a_key_or_a_home_folder_path_in_a_staged_file_is_reported(tmp_path):
 def test_the_zip_holds_the_files_at_its_root(tmp_path):
     code, run_dir = project(tmp_path)
     staged = stage(code, run_dir, tmp_path / "stage")
-    make_zip(tmp_path / "stage", tmp_path / "code.zip")
-    with zipfile.ZipFile(tmp_path / "code.zip") as archive:
+    make_zip(tmp_path / "stage", tmp_path / "campaign-desk.zip")
+    with zipfile.ZipFile(tmp_path / "campaign-desk.zip") as archive:
         assert sorted(archive.namelist()) == sorted(staged)
 
 
@@ -84,9 +84,9 @@ def test_the_extracted_solution_reproduces_a_dry_run(dataset_dir, tmp_path):
     run_dir = tmp_path / "run"
     write(run_dir / "cases" / "case_101.json", json.dumps({"case_id": "case_101"}))
     stage(CODE_DIR, run_dir, tmp_path / "stage")
-    make_zip(tmp_path / "stage", tmp_path / "code.zip")
+    make_zip(tmp_path / "stage", tmp_path / "campaign-desk.zip")
     assert problems_in(tmp_path / "stage") == []
-    assert verify(tmp_path / "code.zip", dataset_dir) == 500
+    assert verify(tmp_path / "campaign-desk.zip", dataset_dir) == 500
 
 
 def finished_run(tmp_path, *case_ids):
@@ -153,10 +153,10 @@ def test_a_refused_run_leaves_no_older_archive_behind(tmp_path, capsys):
     from scripts.package import main
 
     code, run_dir, dataset, output = finished_run(tmp_path, "case_101")
-    archive = tmp_path / "code.zip"
+    archive = tmp_path / "campaign-desk.zip"
     archive.write_bytes(b"old")
     done = main(["--run-dir", str(run_dir), "--dataset-dir", str(dataset), "--output", str(tmp_path / "none.csv"),
-                 "--stage", str(tmp_path / "submission-stage"), "--zip", str(archive)])
+                 "--stage", str(tmp_path / "release-stage"), "--zip", str(archive)])
     assert done == 1 and not archive.exists() and "none.csv" in capsys.readouterr().err
 
 
@@ -205,7 +205,7 @@ def test_a_refused_stage_is_removed_and_the_configured_key_is_what_refuses_it(tm
         write(code / "evaluation" / name, "# report\n")
     monkeypatch.setattr(env, "_read_env_file", lambda path: {"OPENAI_API_KEY": key})
     monkeypatch.setattr("campaign_agent.config.CODE_DIR", code)
-    archive, staged = tmp_path / "code.zip", tmp_path / "submission-stage"
+    archive, staged = tmp_path / "campaign-desk.zip", tmp_path / "release-stage"
     done = main(["--run-dir", str(run_dir), "--dataset-dir", str(dataset), "--output", str(output),
                  "--stage", str(staged), "--zip", str(archive)])
     said = capsys.readouterr().err

@@ -1,0 +1,1 @@
+Your answer contained numbers that are not in the facts: {bad_numbers}. Rewrite it using only values written in the facts, or leave the number out. Reply with the same JSON shape only.

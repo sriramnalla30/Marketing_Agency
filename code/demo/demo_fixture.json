@@ -1,0 +1,7 @@
+{
+ "version":1,"mode":"fictional_replay","brand":"Harbor Bean","currency":"USD","placement":"Riverside mobile feed","as_of":"2026-06-05","deadline":"2026-06-07","goal":"minimize cost per first fulfilled order","budget_cents":10000,"scope_cap_cents":7000,"max_bookings":1,"secondary":{"metric":"seven_day_uninstall_rate","operator":"<=","limit_pct":10},
+ "evidence":[
+  {"id":"sample-text","format":"Text","eligible":true,"delivery_date":"2026-05-20","reported_on":"2026-05-29","spend_cents":7200,"orders":8,"uninstalls":1,"installs":25,"ad_cap_cents":5500,"status":"confirmed"},
+  {"id":"sample-video","format":"Video","eligible":true,"delivery_date":"2026-05-20","reported_on":"2026-05-29","spend_cents":7200,"orders":12,"uninstalls":3,"installs":25,"ad_cap_cents":null,"status":"confirmed"}],
+ "actions":[{"id":"compare","label":"Which ad was cheaper?"},{"id":"book","label":"What should I book?"},{"id":"why","label":"Why not video?","parent":"book"},{"id":"change","label":"What if the ceiling were 12%?","parent":"book","patch":{"secondary_limit_pct":12}},{"id":"small","label":"Try a $40 budget","parent":"book","patch":{"budget_cents":4000}}]
+}

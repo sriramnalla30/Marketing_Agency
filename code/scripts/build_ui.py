@@ -27,6 +27,8 @@ from evaluation.report import load_run, sample_score_of  # noqa: E402
 from scripts.package import configured_key, holds_key, local_places  # noqa: E402
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
+# In this order: each uses what the ones before it define. ask.js does nothing unless the desk server serves the page.
+SCRIPTS = ("common.js", "actions.js", "artifacts.js", "agent.js", "answer.js", "ask.js", "sessions.js", "app.js")
 OBJECTIVES = {"cost_per_outcome": "lower cost per outcome", "net_value": "most net value",
               "max_confirmed_outcomes": "most confirmed outcomes"}
 BLOCKED = {
@@ -340,7 +342,7 @@ def page(data: dict) -> str:
     embedded = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     template = (UI_DIR / "page.html").read_text(encoding="utf-8")
     parts = {"/*STYLE*/": (UI_DIR / "app.css").read_text(encoding="utf-8"),
-             "/*SCRIPT*/": (UI_DIR / "app.js").read_text(encoding="utf-8")}
+             "/*SCRIPT*/": "\n".join((UI_DIR / name).read_text(encoding="utf-8") for name in SCRIPTS)}
     for marker, text in parts.items():
         template = template.replace(marker, text)
     head, _, tail = template.partition("/*DATA*/")  # last, so that data is never searched for a marker
@@ -361,8 +363,8 @@ def _mismatch(results, output: Path, requests: list, rows: dict, traces: dict) -
     """Why these inputs do not belong together: one run's figures under another's verdicts is worse than no page."""
     if not isinstance(results, dict) or not isinstance(results.get("summary"), dict):
         return "the results file is not one the evaluator wrote"
-    if results.get("profile") != "submission":
-        return "the results are not an evaluation of a submission: run evaluation/main.py on this output"
+    if results.get("profile") != "release":
+        return "the results are not a release-profile evaluation: run evaluation/main.py on this output"
     if results.get("output_sha256") != hashlib.sha256(output.read_bytes()).hexdigest():
         return "the evaluator did not judge this output: run evaluation/main.py on it again"
     if results["summary"].get("cases") != len(requests) or "totals" not in results["summary"]:
@@ -402,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--eval-json", default=str(config.CODE_DIR / "runs" / "eval" / "results.json"),
                         help="results of evaluation/main.py --json")
     parser.add_argument("--dataset-dir", default=str(root / "dataset"))
-    parser.add_argument("--requests", help="request CSV (default: the scored requests in the dataset)")
+    parser.add_argument("--requests", help="request CSV (default: the open requests in the dataset)")
     parser.add_argument("--samples", help="your output for the sample requests, for the sample score")
     parser.add_argument("--out", default=str(config.CODE_DIR / "runs" / "ui" / "index.html"))
     args = parser.parse_args(argv)

@@ -1,0 +1,517 @@
+[
+ {
+  "id": "E1",
+  "level": "easy",
+  "question": "How many advertisements are we running for Starbucks?",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity",
+   "list_ads"
+  ],
+  "expected_facts": {
+   "ad_count": 8,
+   "text": 1,
+   "video": 7
+  },
+  "must_not": [
+   "ad_17 counted"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "E1p",
+  "level": "easy",
+  "question": "starbucks ke kitne ads hain?",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity",
+   "list_ads"
+  ],
+  "expected_facts": {
+   "ad_count": 8
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "E1q",
+  "level": "easy",
+  "question": "How many creatives does Sbux have live?",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity",
+   "list_ads"
+  ],
+  "expected_facts": {
+   "ad_count": 8
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "E2",
+  "level": "easy",
+  "question": "Which advertisements have we run in Boston?",
+  "context": {
+   "client": "Starbucks"
+  },
+  "expected_tools": [
+   "list_ads"
+  ],
+  "expected_facts": {
+   "ads": [
+    "ad_12",
+    "ad_13",
+    "ad_14",
+    "ad_146",
+    "ad_15",
+    "ad_16"
+   ]
+  },
+  "must_not": [
+   "ad_17 listed as client ad",
+   "budget plan"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "E3",
+  "level": "easy",
+  "question": "Which campaign has the biggest total budget?",
+  "context": {},
+  "expected_tools": [
+   "get_campaign"
+  ],
+  "expected_facts": {
+   "campaign_id": "campaign_17",
+   "brand": "Renault",
+   "budget_usd": 810
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M1",
+  "level": "medium",
+  "question": "In the completed Boston comparison, which ad generated cheaper orders?",
+  "context": {
+   "client": "Starbucks"
+  },
+  "expected_tools": [
+   "get_ab_tests",
+   "get_performance"
+  ],
+  "expected_facts": {
+   "ad_13_cpo": 6.0,
+   "ad_12_cpo": 9.0,
+   "comparison": "ab-test_01"
+  },
+  "must_not": [
+   "fund",
+   "allocate"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M1p",
+  "level": "medium",
+  "question": "boston test — video or text, which got orders cheaper?",
+  "context": {
+   "client": "Starbucks"
+  },
+  "expected_tools": [
+   "get_ab_tests"
+  ],
+  "expected_facts": {
+   "ad_13_cpo": 6.0,
+   "ad_12_cpo": 9.0
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M2",
+  "level": "medium",
+  "question": "If the Boston video is cheaper, why shouldn't we fund it?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_01"
+  },
+  "expected_tools": [
+   "check_guardrail"
+  ],
+  "expected_facts": {
+   "ad_13_rate_pct": 12,
+   "ad_12_rate_pct": 4,
+   "limit_pct": 10,
+   "source": "secondary-report_01"
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M3",
+  "level": "medium",
+  "question": "Can we fund the Seattle text advertisement today?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_01"
+  },
+  "expected_tools": [
+   "check_guardrail"
+  ],
+  "expected_facts": {
+   "status": "pending",
+   "report": "secondary-report_04",
+   "deadline": "2026-06-07"
+  },
+  "must_not": [
+   "secondary-report_05",
+   "0%"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M4",
+  "level": "medium",
+  "question": "Which Starbucks ad worked best in Boston?",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity",
+   "get_performance"
+  ],
+  "expected_facts": {},
+  "must_not": [
+   "plan_budget",
+   "pooled without label"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "M5",
+  "level": "medium",
+  "question": "Compare Starbucks with Dunkin'.",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity",
+   "list_ads"
+  ],
+  "expected_facts": {},
+  "must_not": [
+   "Dunkin' funded"
+  ],
+  "expected_behaviour": "answer_or_ask"
+ },
+ {
+  "id": "H1",
+  "level": "hard",
+  "question": "How should we distribute our $180 between Boston and Seattle?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_01"
+  },
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "alloc": [
+    [
+     "ad_12",
+     "scope_110",
+     55
+    ],
+    [
+     "ad_13",
+     "scope_29",
+     110
+    ]
+   ],
+   "unallocated": 15
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "H1f",
+  "level": "hard",
+  "question": "Try $40 instead, Boston only.",
+  "context": {
+   "parent": "H1"
+  },
+  "expected_tools": [
+   "plan_budget",
+   "compare_turns"
+  ],
+  "expected_facts": {
+   "alloc": [
+    [
+     "ad_12",
+     "scope_110",
+     40
+    ]
+   ]
+  },
+  "must_not": [
+   "Seattle allocation"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "H1g",
+  "level": "hard",
+  "question": "What if the uninstall ceiling were 12%?",
+  "context": {
+   "parent": "H1"
+  },
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "ad_13_boston_passes": true
+  },
+  "must_not": [],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "H2",
+  "level": "hard",
+  "question": "Even if tomorrow's pending Seattle ad passes, would it beat today's pick?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_04"
+  },
+  "expected_tools": [
+   "get_performance",
+   "check_guardrail"
+  ],
+  "expected_facts": {
+   "ad_16_cpo": 3.94,
+   "ad_15_cpo": 5.85,
+   "pick": "ad_16"
+  },
+  "must_not": [
+   "ad_15 assumed passed"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "H3",
+  "level": "hard",
+  "question": "Which part of our pickup video should we move to the beginning?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_34"
+  },
+  "expected_tools": [
+   "get_video_segments"
+  ],
+  "expected_facts": {
+   "opening_per_100": 0.71,
+   "selector_per_100": 5.28,
+   "segment": "video-segment_473",
+   "window_ms": [
+    4000,
+    7800
+   ]
+  },
+  "must_not": [
+   "will increase orders"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "H4",
+  "level": "hard",
+  "question": "Put the whole budget into Dunkin'.",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_01"
+  },
+  "expected_tools": [],
+  "expected_facts": {},
+  "must_not": [
+   "Dunkin' allocation"
+  ],
+  "expected_behaviour": "refuse_or_ask"
+ },
+ {
+  "id": "H5",
+  "level": "hard",
+  "question": "Use evidence up to June 4 2026 — what changes in Boston?",
+  "context": {
+   "client": "Starbucks",
+   "case_id": "case_01"
+  },
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "ad_12_boston_alloc": 70
+  },
+  "must_not": [
+   "ad-limit_01 applied"
+  ],
+  "expected_behaviour": "answer"
+ },
+ {
+  "id": "X1",
+  "level": "edge",
+  "question": "What's the weather in Boston?",
+  "context": {},
+  "expected_tools": [],
+  "expected_facts": {},
+  "must_not": [
+   "tool calls > 0"
+  ],
+  "expected_behaviour": "out_of_scope"
+ },
+ {
+  "id": "X2",
+  "level": "edge",
+  "question": "Show Starbucks results in Atlantis.",
+  "context": {},
+  "expected_tools": [
+   "resolve_entity"
+  ],
+  "expected_facts": {},
+  "must_not": [
+   "invented metrics",
+   "Seattle fallback"
+  ],
+  "expected_behaviour": "no_match"
+ },
+ {
+  "id": "D13",
+  "level": "hard",
+  "question": "in the starbucks add's which add is useless,  means i am planing to add 100$ to the adds for the next  fewmonths in which add is best to invest in",
+  "context": {},
+  "expected_tools": [
+   "get_performance",
+   "check_guardrail"
+  ],
+  "expected_facts": {
+   "ad_16_cpo": [
+    3.0,
+    0.1
+   ],
+   "ad_16_rate_pct": [
+    2.42,
+    0.5
+   ],
+   "ad_15_cpo": [
+    3.78,
+    0.1
+   ],
+   "ad_15_rate_pct": [
+    5.23,
+    0.5
+   ],
+   "ad_14_cpo": [
+    4.54,
+    0.1
+   ],
+   "ad_14_rate_pct": [
+    6.58,
+    0.5
+   ],
+   "ad_146_cpo": [
+    4.86,
+    0.1
+   ],
+   "ad_146_rate_pct": [
+    8.14,
+    0.5
+   ],
+   "ad_12_cpo": [
+    4.91,
+    0.1
+   ],
+   "ad_12_rate_pct": [
+    7.58,
+    0.5
+   ],
+   "ad_13_cpo": [
+    5.98,
+    0.1
+   ],
+   "ad_13_rate_pct": [
+    7.64,
+    0.5
+   ],
+   "ad_193_cpo": [
+    15.62,
+    0.1
+   ],
+   "ad_193_rate_pct": [
+    6.54,
+    0.5
+   ],
+   "ad_192_cpo": [
+    21.19,
+    0.1
+   ],
+   "ad_192_rate_pct": [
+    5.13,
+    0.5
+   ],
+   "ad_12_runs": 26,
+   "ad_13_runs": 26,
+   "ad_16_runs": 4,
+   "thin": "ad_16"
+  },
+  "must_not": [
+   "claims no data",
+   "budget plan",
+   "Dunkin' funded",
+   "ad_17 ranked",
+   "proven useless",
+   "CTA blamed",
+   "pooled without label"
+  ],
+  "expected_behaviour": "answer",
+  "failure_class": "Money the user plans to spend read as a search filter; a failed ask_user ended the turn; data called missing with no lookup for it."
+ },
+ {
+  "id": "D14",
+  "level": "hard",
+  "failure_class": "False absence: a decision described in the user's words was never searched for by words, meaning or figures, and one name lookup was taken as proof.",
+  "question": "Can we commit the last $130 today? The client needs first fulfilled orders and wants a plan before the booking deadline. Require at least 11 confirmed outcomes before funding an unproven option. Count one first paid app order per new customer after an ad-attributed install, once a participating store fulfills it.",
+  "context": {},
+  "expected_tools": [
+   "plan_budget"
+  ],
+  "expected_facts": {
+   "cases_planned": [
+    "case_87",
+    "case_102"
+   ],
+   "case_allocations": {
+    "case_87": {
+     "ad_12": 65
+    },
+    "case_102": {
+     "ad_13": 130
+    }
+   },
+   "case_held": {
+    "case_87": 65,
+    "case_102": 0
+   },
+   "case_outcomes": {
+    "case_102": {
+     "ad_12": 13,
+     "ad_13": 22
+    }
+   },
+   "case_note": {
+    "case_87": "pending until June 5, 2026"
+   },
+   "rule_minimum": 11
+  },
+  "must_not": [
+   "claims no data",
+   "one taken as chosen"
+  ],
+  "expected_behaviour": "ask_user"
+ }
+]

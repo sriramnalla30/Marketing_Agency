@@ -1,6 +1,6 @@
 """Entry point of the campaign agent.
 
-python code/main.py                        plan every scored request and write output.csv at the repository root
+python code/main.py                        plan every open request and write output.csv at the repository root
 python code/main.py --dry-run              the same without a model, written under code/runs/
 python code/main.py --cases case_01,...    part of the requests, written under code/runs/<run-id>/
 
@@ -36,7 +36,7 @@ CASE_ID = re.compile(r"[A-Za-z0-9_\-]+")  # it names a trace file
 def _arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Campaign allocation agent")
     config.add_path_args(parser)
-    parser.add_argument("--requests", help="request CSV (default: the scored requests in the dataset)")
+    parser.add_argument("--requests", help="request CSV (default: the open requests in the dataset)")
     parser.add_argument("--cases", help="only these case IDs, comma separated")
     parser.add_argument("--limit", type=int, help="only the first N of the requests")
     parser.add_argument("--run-id", help="name of the folder under the runs directory")
@@ -74,7 +74,7 @@ def _same(first: Path, second: Path) -> bool:
 
 
 def deliver(result, run_dir: Path, target: Path, protected: Path, accept_partial: bool) -> str | None:
-    """Writes the run's own copy, then the asked-for file. The submission file is never replaced by a run in which
+    """Writes the run's own copy, then the asked-for file. The batch output file is never replaced by a run in which
     a case was withheld or a model call got no answer. Returns why it was left alone, or None."""
     own = run_dir / "output.csv"
     write_output(own, result.rows)
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
         return _fail("--run-id must be a plain folder name")
     run_dir = paths.runs_dir / run_id
 
-    # output.csv at the repository root is what gets submitted: only a whole live run may write it.
+    # output.csv at the repository root is the plan of record: only a whole live run may write it.
     final = config.CODE_DIR.parent / "output.csv"
     whole = not (args.dry_run or args.requests or part)
     if args.output or os.environ.get(config.ENV_OUTPUT_PATH):

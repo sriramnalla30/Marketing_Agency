@@ -182,7 +182,7 @@
         p: 'Each ad is a creative version: the words, a button, and sometimes a video. One Dunkin’ ad is kept only as a comparison.',
         li: [`Text only: ${c('Text only')}`, `Pickup-time video: ${c('Pickup-time video')}`, `Rewards video: ${c('Rewards video')}`], files: ['ads.sqlite', 'media/starbucks/*.mp4'] },
       { n: String(S.requests.length), unit: 'requests', t: 'Questions from the client team',
-        p: `Each has its own budget, cutoff date, deadline, objective and uninstall limit. ${S.requests.filter((r) => r.split === 'sample').length} come with sample answers; ${S.requests.filter((r) => r.split === 'scored').length} are scored.`,
+        p: `Each has its own budget, cutoff date, deadline, objective and uninstall limit. ${S.requests.filter((r) => r.split === 'sample').length} come with sample answers; ${S.requests.filter((r) => r.split === 'open').length} are open.`,
         files: ['marketing_requests.csv', 'sample_marketing_requests.csv'] },
       { n: String(S.scopes.length), unit: 'placements', t: 'Where money can go',
         p: 'Per request: city × app feed × audience, whether the request allows it (eligible), and sometimes a spend cap. Cities: Seattle, Boston and Vancouver.', files: ['case_scopes.sqlite'] },
@@ -437,7 +437,7 @@
     S.requests.forEach((r) => { obj[r.objective] = (obj[r.objective] || 0) + 1; });
     const budgets = S.requests.map((r) => +r.budget_usd);
     main.append(h('div', { class: 'facts' },
-      h('div', { class: 'fact' }, h('b', { class: 'num' }, S.requests.length), h('span', {}, `requests (${S.requests.filter((r) => r.split === 'scored').length} scored, ${S.requests.filter((r) => r.split === 'sample').length} samples)`)),
+      h('div', { class: 'fact' }, h('b', { class: 'num' }, S.requests.length), h('span', {}, `requests (${S.requests.filter((r) => r.split === 'open').length} open, ${S.requests.filter((r) => r.split === 'sample').length} samples)`)),
       h('div', { class: 'fact' }, h('b', { class: 'num' }, `${fmt.usd(Math.min(...budgets))} – ${fmt.usd(Math.max(...budgets))}`), h('span', {}, 'budget in a request')),
       h('div', { class: 'fact' }, h('b', { class: 'num' }, `${obj.cost_per_outcome || 0} / ${obj.max_confirmed_outcomes || 0}`), h('span', {}, 'lowest cost vs most confirmed orders')),
       h('div', { class: 'fact' }, h('b', { class: 'num' }, S.agent_answers.length), h('span', {}, 'answers by our agent'))));
@@ -458,23 +458,23 @@
       const plain = { cost_per_outcome: 'Lowest cost per first order', max_confirmed_outcomes: 'Most confirmed first orders' }[r.objective] || r.objective;
       return h('details', { class: 'req', id: r.case_id },
         h('summary', {}, h('b', {}, r.case_id), h('span', { class: 'muted num' }, fmt.day(r.as_of)), h('span', { class: 'q' }, r.question), h('span', { class: 'num' }, fmt.usd(+r.budget_usd)),
-          ans ? tag('', '', r.split === 'scored' ? 'agent answer' : 'sample answer') : tag('', '', 'no answer here')),
+          ans ? tag('', '', r.split === 'open' ? 'agent answer' : 'sample answer') : tag('', '', 'no answer here')),
         h('div', { class: 'body' },
           h('p', {}, r.question),
           h('dl', { class: 'kv' }, h('dt', {}, 'Cutoff'), h('dd', {}, `${fmt.date(r.as_of)} (nothing dated later may be used)`), h('dt', {}, 'Decide by'), h('dd', {}, fmt.date(r.decision_deadline)),
             h('dt', {}, 'Budget'), h('dd', {}, fmt.usd(+r.budget_usd)), h('dt', {}, 'Wants'), h('dd', {}, plain),
             h('dt', {}, 'Limit'), h('dd', {}, `Uninstall rate ${r.secondary_operator} ${+r.secondary_limit_pct}% within 7 days`),
             h('dt', {}, 'Visible at cutoff'), h('dd', {}, `${seen.length} of ${mine.length} delivery records, ${repSeen.length} of ${reps.length} result reports`),
-            h('dt', {}, 'Split'), h('dd', {}, r.split === 'scored' ? 'scored (answer submitted in output.csv)' : 'sample (a reference answer is included)')),
+            h('dt', {}, 'Split'), h('dd', {}, r.split === 'open' ? 'open (planned in output.csv)' : 'sample (a reference answer is included)')),
           ans ? h('div', {}, h('p', { class: 'fine', style: 'margin-bottom:8px' }, ans.source), allocChips(ans), h('p', { class: 'rationale', style: 'margin-top:10px' }, ans.rationale)) : null));
     }
     function draw() {
       filters.replaceChildren(h('div', { class: 'group', role: 'group', 'aria-label': 'Requests' }, h('span', { class: 'label' }, 'Show'),
-        [['all', 'All'], ['scored', 'Scored'], ['sample', 'Samples']].map(([k, l]) => chip(l, state.split === k, () => { state.split = k; draw(); }))));
+        [['all', 'All'], ['open', 'Open'], ['sample', 'Samples']].map(([k, l]) => chip(l, state.split === k, () => { state.split = k; draw(); }))));
       list.replaceChildren(...S.requests.filter((r) => state.split === 'all' || r.split === state.split).map(row));
     }
     draw();
-    main.append(h('p', { class: 'src', style: 'margin-top:14px;border-top:0' }, 'Source: ', h('code', {}, 'data/requests.csv'), ', ', h('code', {}, 'data/answers.csv'), ' (the scored answers come from the submission file ', h('span', { class: 'code' }, 'output.csv'), ', the sample answers from ', h('span', { class: 'code' }, 'dataset/sample_output.csv'), ')'));
+    main.append(h('p', { class: 'src', style: 'margin-top:14px;border-top:0' }, 'Source: ', h('code', {}, 'data/requests.csv'), ', ', h('code', {}, 'data/answers.csv'), ' (the answers to open requests come from the batch output file ', h('span', { class: 'code' }, 'output.csv'), ', the sample answers from ', h('span', { class: 'code' }, 'dataset/sample_output.csv'), ')'));
     const target = location.hash.slice(1);
     if (target && document.getElementById(target)) { const d = document.getElementById(target); d.open = true; d.scrollIntoView(); }
   }

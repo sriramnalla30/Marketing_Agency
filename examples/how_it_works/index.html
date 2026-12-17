@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How This Project Works — Visual Flow Guide</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <strong>How This Project Works</strong>
+          <span>Plain-English Architecture &amp; Agent Flow</span>
+        </div>
+      </div>
+
+      <nav class="tabs" id="tabs" aria-label="Diagram Views"></nav>
+
+      <div class="controls">
+        <button type="button" class="btn" id="btn-fit" title="Fit diagram to screen (0)">Fit</button>
+        <button type="button" class="btn" id="btn-out" title="Zoom out (-)">−</button>
+        <span class="zoom-label" id="zoom-label">100%</span>
+        <button type="button" class="btn" id="btn-in" title="Zoom in (+)">+</button>
+        <button type="button" class="btn" id="btn-svg" title="Download SVG">Export SVG</button>
+        <button type="button" class="btn" id="btn-theme">Dark</button>
+      </div>
+    </header>
+
+    <div class="subbar">
+      <div class="legend">
+        <span class="leg"><i class="sw input"></i>Start / Result</span>
+        <span class="leg"><i class="sw ai"></i>AI Agent (Reads / Sees / Writes)</span>
+        <span class="leg"><i class="sw code"></i>Strict Code (Math &amp; Safety Checks)</span>
+        <span class="leg"><i class="sw dec"></i>If / Then Branch</span>
+        <span class="leg"><i class="sw stop"></i>Safety Stop / Fallback</span>
+        <span class="leg"><i class="sw data"></i>Stored Files</span>
+      </div>
+      <div class="rule-pill">Core Rule: <b>AI reads words &amp; media · Code does ALL math &amp; locks</b></div>
+    </div>
+
+    <div class="simbar" id="simbar" hidden>
+      <div class="sim-scenarios" id="sim-scenarios"></div>
+      <div class="sim-controls">
+        <button type="button" class="btn" id="sim-prev">← Prev</button>
+        <button type="button" class="btn primary" id="sim-play">▶ Play Path</button>
+        <button type="button" class="btn" id="sim-next">Next →</button>
+        <button type="button" class="btn" id="sim-all">Full Path</button>
+        <span class="sim-status" id="sim-status"></span>
+      </div>
+    </div>
+
+    <main class="viewport" id="viewport">
+      <svg class="canvas" id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    </main>
+  </div>
+
+  <script src="assets/flows.js" charset="utf-8"></script>
+  <script src="assets/app.js" charset="utf-8"></script>
+</body>
+</html>

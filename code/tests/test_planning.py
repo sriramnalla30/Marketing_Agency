@@ -17,7 +17,7 @@ from campaign_agent.planning.spec import Spec
 from campaign_agent.planning.terms import Term
 from evaluation.contract import HEADER
 from evaluation.main import evaluate
-from tests.test_metrics import delivery, dossier, limit, outcome, rate, scope
+from tests.test_metrics import delivery, dossier, first, limit, outcome, rate, scope
 
 A, B, C = ("ad_1", "scope_2"), ("ad_1", "scope_1"), ("ad_2", "scope_1")  # cost per outcome 4, 5, 10
 FAILS, PENDING, INELIGIBLE = ("ad_3", "scope_1"), ("ad_2", "scope_2"), ("ad_1", "scope_3")
@@ -296,7 +296,7 @@ def test_case_01_is_reproduced_and_passes_the_evaluator(store, dataset_dir, tmp_
     path = tmp_path / "output.csv"
     write_output(path, [built])
     requests = [r for r in read_csv(dataset_dir / "sample_marketing_requests.csv")[1] if r["case_id"] == "case_01"]
-    assert [f for f in evaluate(store, path, requests, "submission") if f.severity == "error"] == []
+    assert [f for f in evaluate(store, path, requests, "release") if f.severity == "error"] == []
 
 
 # ---- a rule stated in one booking note binds that booking only ----------------
@@ -314,3 +314,27 @@ def test_a_note_rule_binds_its_own_booking(rule, expected, blocked):
     constraints = base(terms=[rule])
     assert funded(fill(constraints)) == expected
     assert {p: constraints.option(*p).blocked for p in (A, B, C)} == {p: blocked.get(p, ()) for p in (A, B, C)}
+
+
+def test_an_all_or_nothing_slot_is_not_part_booked():
+    _, constraints = solve([past(1, B)], terms=[price(60.0)], budget_usd=50.0)
+    assert fill(constraints) == []
+
+
+def test_a_joint_cap_holds_both_options():
+    _, constraints = solve([past(1, B), past(2, C, 10)], caps={"scope_1": 120.0},
+                           terms=[term("shared_cap", ad_ids=("ad_1", "ad_2"), value=90)],
+                           limits={B: (60.0, None)})
+    assert sum(a["allocation_usd"] for a in fill(constraints)) <= 90
+
+
+def test_a_minimum_met_exactly_passes():
+    result = first(delivery(rates=[rate(1, 1, 10)]), secondary_operator=">=").result.secondary
+    assert (result.value, result.meets_limit) == (10.0, True)
+
+
+def test_an_unknown_unit_value_is_unavailable_not_zero():
+    _, constraints = solve([past(1, B)], objective="net_value", outcome_value_usd=None)
+    option = constraints.option(*B)
+    assert option.projected_net_usd is None
+    assert fill(constraints) == []

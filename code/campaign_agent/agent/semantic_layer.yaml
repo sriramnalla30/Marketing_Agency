@@ -1,0 +1,32 @@
+# Loaded at startup, compressed (~1.5k tokens) into the agent system prompt.
+# The LLM reads this to know what exists. It never writes SQL: it calls tools that use this.
+version: 1
+entities:
+  brand:      {source: ads.brand, note: "40 brands; client brands own campaigns, others appear only as peers"}
+  campaign:   {key: campaign_id, source: [ads, campaign_briefs, marketing_requests], count: 30}
+  case:       {key: case_id, meaning: "one decision snapshot with as_of, deadline, budget, objective, limit", count: 537}
+  scope:      {key: scope_id, meaning: "placement: region+platform+channel+audience inside ONE case", fields: [country, region, platform, channel, device, os, language, age_band, eligible, max_spend_usd]}
+  ad:         {key: ad_id, fields: [ad_copy, cta, media_path, ad_source, brand], format_rule: "no media=text, .mp4=video, .jpg=image"}
+  delivery:   {key: delivery_id, meaning: "one run of one ad in one scope", fields: [delivery_date, spend_usd, impressions, clicks, interactions, video_starts]}
+  outcome:    {key: report_id, fields: [event, stage, count, reported_on, settles_on], pending_rule: "count blank = pending"}
+  secondary:  {key: report_id, fields: [metric, numerator, denominator, window_days, reported_on, settles_on], rate: "100*numerator/denominator"}
+  ab_test:    {key: comparison_id, fields: [arm_id, delivery_id, changed_element, held_fixed, reported_on]}
+  ad_limit:   {key: limit_id, fields: [scope_id, ad_id, max_spend_usd, effective_on, reported_on, reason]}
+  segment:    {key: segment_report_id, fields: [segment_start_ms, segment_end_ms, playbacks_at_start, playbacks_at_end, cta_clicks]}
+metrics:
+  cost_per_outcome:      {formula: "spend / outcome_count", unit: USD, lower_is_better: true}
+  net_value:             {formula: "n*outcome_value - n*incentive - spend", unit: USD, needs: outcome_value_usd}
+  max_confirmed_outcomes: {formula: "sum confirmed outcome_count", unit: outcomes}
+  secondary_rate:        {formula: "100*sum(numerator)/sum(denominator)", unit: pct}
+  ctr:                   {formula: "100*clicks/impressions", unit: pct}
+  cta_per_100_playbacks: {formula: "100*cta_clicks/playbacks_at_start", unit: per_100}
+rules:
+  - "Evidence visible only if reported_on <= as_of."
+  - "All records are dated 2026: a date said without a year is in 2026."
+  - "Today, now or currently mean the decision's own as_of date: leave as_of out of a tool call unless the user gives a date. If the conversation state holds an as_of and the user now asks about today, pass the decision's own date."
+  - "Peer ads are context: never funded, never counted as client inventory."
+  - "Ineligible scopes are never funded."
+  - "Pending is not zero."
+  - "Pool across cases when the user asks for all history, or asks which ad is best, worst or worth money and names no decision; when pooled, de-duplicate deliveries and say how many snapshots."
+  - "Causal wording only with an ab_test isolating the change."
+not_evidence: [output.csv, sample_output.csv, output_json.md, runs, traces]

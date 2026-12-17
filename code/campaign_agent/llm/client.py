@@ -37,11 +37,23 @@ class BackendError(Exception):
 
 
 @dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: str  # JSON as the model wrote it
+
+
+@dataclass(frozen=True)
 class Reply:
     text: str
     input_tokens: int
     output_tokens: int
     cost_usd: float | None = None
+    tool_calls: tuple = ()
+
+
+# A scripted reply under this key asks for tools: [(name, arguments), ...]
+FAKE_CALLS = "__tool_calls__"
 
 
 class FakeBackend:
@@ -58,6 +70,10 @@ class FakeBackend:
             item = self.replies(model, messages, params) if callable(self.replies) else self.replies.pop(0)
         if isinstance(item, BackendError):
             raise item
+        if isinstance(item, dict) and FAKE_CALLS in item:
+            calls = tuple(ToolCall(f"call_{len(self.calls)}_{n}", name, json.dumps(arguments))
+                          for n, (name, arguments) in enumerate(item[FAKE_CALLS]))
+            return Reply("", len(json.dumps(messages)) // 4, 20 * len(calls), None, calls)
         text = item if isinstance(item, str) else json.dumps(item)
         return Reply(text, len(json.dumps(messages)) // 4, len(text) // 4)
 
@@ -90,8 +106,12 @@ class OpenAIBackend:
             if isinstance(found, (int, float)):
                 cost = float(found)
                 break
-        text = (response.choices[0].message.content if response.choices else None) or ""
-        return Reply(text, getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0, cost)
+        message = response.choices[0].message if response.choices else None
+        text = (message.content if message else None) or ""
+        calls = tuple(ToolCall(c.id, c.function.name, c.function.arguments or "{}")
+                      for c in (getattr(message, "tool_calls", None) or ()) if getattr(c, "function", None))
+        return Reply(text, getattr(usage, "prompt_tokens", 0) or 0, getattr(usage, "completion_tokens", 0) or 0, cost,
+                     calls)
 
     def _clean(self, error: Exception) -> str:
         text = str(error)
@@ -161,6 +181,38 @@ class LLMClient:
                 {"input_tokens": r.input_tokens, "output_tokens": r.output_tokens, "cost_usd": r.cost_usd}
                 for r in rows]})
         return data
+
+    def chat_tools(self, purpose: str, messages: list, tools: list, *, usage: list, model: str | None = None,
+                   prompt_version: str = "v1", effort: str = "low", tool_choice="auto",
+                   max_tokens: int = 2000) -> Reply:
+        """One step of a tool-calling conversation: the reply holds either tool calls or text. Never cached."""
+        model = model or self.settings.model_text
+        params = params_for(model, self.settings.temperature, max_tokens)
+        if "reasoning_effort" in params:
+            params["reasoning_effort"] = effort
+        params.update(tools=tools, tool_choice=tool_choice, parallel_tool_calls=True)
+        retries = attempt = 0
+        while True:
+            attempt += 1
+            started = time.monotonic()
+            try:
+                reply = self.backend.complete(model, messages, params)
+            except BackendError as error:
+                if error.status in (401, 402, 403):
+                    reason = "out of AIRouter credits" if error.status == 402 else "the API key was refused"
+                    raise FatalLLMError(f"{error.status}: {reason}") from None
+                optional = next((p for p in ("parallel_tool_calls", "reasoning_effort") if p in params), None)
+                if error.status == 400 and optional:
+                    params.pop(optional)
+                    continue
+                transient = error.status is None or error.status == 429 or error.status >= 500
+                if not transient or retries >= len(BACKOFF):
+                    raise LLMError(f"model call failed ({error.status}): {error.message}") from None
+                self.sleep(BACKOFF[retries])
+                retries += 1
+                continue
+            usage.append(self._row(purpose, model, prompt_version, reply, started, attempt))
+            return reply
 
     def _ask(self, purpose, model, prompt_version, messages, usage, max_tokens):
         use_format = model not in self._no_format

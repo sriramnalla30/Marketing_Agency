@@ -1,8 +1,8 @@
-"""Builds code.zip and proves it runs from a clean folder.
+"""Builds campaign-desk.zip and proves it runs from a clean folder.
 
 python code/scripts/package.py --run-dir code/runs/marketing_requests
 
-Stages only the solution and the traces of the scored run into submission-stage/, refuses anything that looks
+Stages only the application and the traces of a finished batch run into release-stage/, refuses anything that looks
 like a key or a local path, zips the stage, then extracts it elsewhere and does a dry run there. No model.
 """
 from __future__ import annotations
@@ -26,13 +26,13 @@ from campaign_agent.data.store import read_csv  # noqa: E402
 from campaign_agent.llm.env import load_settings  # noqa: E402
 
 TOP_FILES = ("README.md", "main.py", "requirements.txt", ".env.example", "pytest.ini")
-FOLDERS = ("campaign_agent", "evaluation", "prompts", "scripts", "tests")
+FOLDERS = ("campaign_agent", "evaluation", "prompts", "scripts", "tests", "demo")
 SKIPPED = {"__pycache__", ".pytest_cache"}
-# What a folder of the solution is made of. Anything else found there is left behind.
+# What a folder of the application is made of. Anything else found there is left behind.
 ALLOWED = {"campaign_agent": {".py"}, "evaluation": {".py", ".md"}, "prompts": {".txt", ".md"},
-           "scripts": {".py", ".html", ".js", ".css"}, "tests": {".py", ".json"}}
+           "scripts": {".py", ".html", ".js", ".css"}, "tests": {".py", ".json"}, "demo": {".json"}}
 REPORTS = {"evaluation.md", "usage_report.md"}
-NEVER = {".log", ".sqlite", ".db", ".zip", ".pem", ".key"}  # suffixes that are not part of the solution
+NEVER = {".log", ".sqlite", ".db", ".zip", ".pem", ".key"}  # suffixes that are not part of the application
 MARKER = ".staged-by-package"  # only a folder holding this is ever cleared
 # A real key has a long unbroken tail; "sk-test-never-written" in the tests does not.
 KEYS = re.compile("sk-" + r"(?:(?:air|ant|proj|svcacct|or-v1)-[A-Za-z0-9_\-]{8,}|[A-Za-z0-9]{24,})")
@@ -79,13 +79,13 @@ def _belongs(path: Path, relative: Path) -> bool:
 
 
 def stage(code_dir: Path, run_dir: Path, stage_dir: Path) -> list[str]:
-    """Copies what code.zip holds into stage_dir and returns the staged paths."""
+    """Copies what the bundle holds into stage_dir and returns the staged paths."""
     code_dir, run_dir, stage_dir = Path(code_dir), Path(run_dir), Path(stage_dir)
     traces = sorted((run_dir / "cases").glob("*.json"))
     if not traces:
         raise SystemExit(f"no traces under {run_dir / 'cases'}: run the agent first")
     if stage_dir.exists():
-        if any(stage_dir.iterdir()) and not (stage_dir / MARKER).is_file() and stage_dir.name != "submission-stage":
+        if any(stage_dir.iterdir()) and not (stage_dir / MARKER).is_file() and stage_dir.name != "release-stage":
             raise SystemExit(f"{stage_dir} is not a staging folder; it is left as it is")
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True)
@@ -112,7 +112,7 @@ def stage(code_dir: Path, run_dir: Path, stage_dir: Path) -> list[str]:
 
 
 def unfinished(code_dir: Path, run_dir: Path, dataset_dir: Path, output: Path) -> list[str]:
-    """Why this run must not be uploaded yet: a case without a sound trace, a row the traces did not write, or a
+    """Why this run must not be released yet: a case without a sound trace, a row the traces did not write, or a
     report that is missing or older than the output."""
     wanted = [r["case_id"] for r in read_csv(Path(dataset_dir) / "marketing_requests.csv")[1]]
     found = [f"{name}: missing from code/" for name in TOP_FILES if not (Path(code_dir) / name).is_file()]
@@ -150,7 +150,7 @@ def _staged_files(stage_dir: Path) -> list[Path]:
 
 
 def problems_in(stage_dir: Path, key: str = "") -> list[str]:
-    """Files that must not be uploaded as they are. The message never repeats what was found."""
+    """Files that must not be shared as they are. The message never repeats what was found."""
     places = local_places()
     found = []
     for path in _staged_files(stage_dir):
@@ -183,7 +183,7 @@ def verify(zip_path: Path, dataset_dir: Path) -> int:
                               cwd=folder, env=environment, capture_output=True, text=True, encoding="utf-8",
                               errors="replace", timeout=900, check=False)
         if done.returncode != 0:
-            raise SystemExit(f"the extracted solution did not run:\n{done.stderr[-1500:]}")
+            raise SystemExit(f"the extracted application did not run:\n{done.stderr[-1500:]}")
         output = folder / "runs" / "marketing_requests-dry" / "output.csv"
         with open(output, newline="", encoding="utf-8") as stream:
             return sum(1 for _ in csv.DictReader(stream))
@@ -192,16 +192,16 @@ def verify(zip_path: Path, dataset_dir: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     config.utf8_console()
     root = config.CODE_DIR.parent
-    parser = argparse.ArgumentParser(description="Build and check code.zip")
+    parser = argparse.ArgumentParser(description="Build and check campaign-desk.zip")
     parser.add_argument("--run-dir", default=str(config.CODE_DIR / "runs" / "marketing_requests"),
-                        help="the run whose traces are the scored traces")
-    parser.add_argument("--stage", default=str(root / "submission-stage"))
-    parser.add_argument("--zip", default=str(root / "code.zip"))
+                        help="the finished batch run to bundle")
+    parser.add_argument("--stage", default=str(root / "release-stage"))
+    parser.add_argument("--zip", default=str(root / "campaign-desk.zip"))
     parser.add_argument("--dataset-dir", default=str(root / "dataset"))
-    parser.add_argument("--output", default=str(root / "output.csv"), help="the submitted CSV the traces wrote")
+    parser.add_argument("--output", default=str(root / "output.csv"), help="the plan CSV the traces wrote")
     args = parser.parse_args(argv)
 
-    Path(args.zip).unlink(missing_ok=True)  # an older archive must not survive a refusal and be uploaded
+    Path(args.zip).unlink(missing_ok=True)  # an older archive must not survive a refusal and be shared
     waiting = unfinished(config.CODE_DIR, Path(args.run_dir), Path(args.dataset_dir), Path(args.output))
     if waiting:
         print("not packaged:\n  " + "\n  ".join(waiting), file=sys.stderr)
@@ -217,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         rows = verify(Path(args.zip), Path(args.dataset_dir).resolve())
     except BaseException:
-        Path(args.zip).unlink(missing_ok=True)  # an archive that does not run must not be left to upload
+        Path(args.zip).unlink(missing_ok=True)  # an archive that does not run must not be left to share
         raise
     size = Path(args.zip).stat().st_size / 1e6
     print(f"{args.zip}: {len(staged)} files, {size:.1f} MB")

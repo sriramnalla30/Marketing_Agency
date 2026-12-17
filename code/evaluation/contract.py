@@ -122,8 +122,8 @@ def check_contract(output: Output, requests: list[dict], profile: str) -> list[F
     elif output.header != HEADER:
         add(None, "C1_header", ERROR, f"header is {','.join(output.header)!r}, expected {','.join(HEADER)!r}")
     if b"\r" in output.raw:
-        add(None, "C3_line_endings", ERROR if profile == "submission" else INFO,
-            "file has CR or CRLF line endings; a submission needs LF")
+        add(None, "C3_line_endings", ERROR if profile == "release" else INFO,
+            "file has CR or CRLF line endings; a release file needs LF")
 
     budgets = {r["case_id"]: float(r["budget_usd"]) for r in requests}
     counts = Counter(row.case_id for row in output.rows)

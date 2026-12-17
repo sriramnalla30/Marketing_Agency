@@ -14,8 +14,22 @@ NAMES = (
 )
 
 
+# The desk agent's own limits. Money caps are off unless one is written; steps have a high default.
+LIMIT_NAMES = ("AGENT_MAX_STEPS", "AGENT_TURN_CAP_USD", "AGENT_THREAD_CAP_USD", "AGENT_DAY_CAP_USD",
+               "AGENT_MAX_OUTPUT_TOKENS")
+
+
 class ConfigError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class AgentLimits:
+    max_steps: int = 12
+    turn_cap_usd: float | None = None
+    thread_cap_usd: float | None = None
+    day_cap_usd: float | None = None
+    max_output_tokens: int = 2000
 
 
 @dataclass(frozen=True)
@@ -38,6 +52,11 @@ class Settings:
 
 
 def _read_env_file(path: Path | None) -> dict:
+    return _named(path, NAMES)
+
+
+def _named(path: Path | None, names: tuple) -> dict:
+    """The values of these names in the file; every other line is passed over."""
     if path is None or not Path(path).is_file():
         return {}
     values = {}
@@ -49,7 +68,7 @@ def _read_env_file(path: Path | None) -> dict:
         name, value = name.strip(), value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
             value = value[1:-1].strip()
-        if name in NAMES and value:
+        if name in names and value:
             values[name] = value
     return values
 
@@ -80,6 +99,33 @@ def load_settings(env_file: Path | None = CODE_DIR / ".env", environ: Mapping[st
         temperature=number("LLM_TEMPERATURE", 0.0),
         price_input=number("PRICE_INPUT_PER_1M_USD", None),
         price_output=number("PRICE_OUTPUT_PER_1M_USD", None),
+    )
+
+
+def load_limits(env_file: Path | None = CODE_DIR / ".env", environ: Mapping[str, str] | None = None) -> AgentLimits:
+    """Only the limit names are read here, from the same file and environment as the settings."""
+    environ = os.environ if environ is None else environ
+    values = {name: environ[name].strip() for name in LIMIT_NAMES if (environ.get(name) or "").strip()}
+    values.update(_named(env_file, LIMIT_NAMES))
+
+    def number(name, default, kind=float):
+        if name not in values:
+            return default
+        try:
+            found = kind(values[name])
+        except ValueError:
+            raise ValueError(f"{name} is not a number") from None
+        if not found > 0:
+            raise ValueError(f"{name} must be above 0; leave it out for no limit")
+        return found
+
+    defaults = AgentLimits()
+    return AgentLimits(
+        max_steps=number("AGENT_MAX_STEPS", defaults.max_steps, int),
+        turn_cap_usd=number("AGENT_TURN_CAP_USD", None),
+        thread_cap_usd=number("AGENT_THREAD_CAP_USD", None),
+        day_cap_usd=number("AGENT_DAY_CAP_USD", None),
+        max_output_tokens=number("AGENT_MAX_OUTPUT_TOKENS", defaults.max_output_tokens, int),
     )
 
 

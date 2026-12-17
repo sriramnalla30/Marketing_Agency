@@ -1,0 +1,425 @@
+/* Declarative architecture flow definitions.
+ * Coordinates use node centers (x, y) so ports (N, S, E, W) align cleanly on grid channels. */
+window.ARCHITECTURE_DIAGRAMS = [
+  {
+    id: "master",
+    tab: "1. Master Flow (All)",
+    width: 3920,
+    height: 1260,
+    lanes: [
+      { id: "lane-entry", y: 20, h: 224, label: "ENTRY & USER SURFACES", tone: "entry" },
+      { id: "lane-agent", y: 260, h: 320, label: "AI AGENTS (LLM & VISION)", tone: "agent" },
+      { id: "lane-code", y: 596, h: 394, label: "DETERMINISTIC CODE GATES & ENGINES", tone: "code" },
+      { id: "lane-store", y: 1006, h: 234, label: "DATA, CACHE & ARTIFACT STORES", tone: "store" }
+    ],
+    nodes: [
+      // Lane 1: Entry & User Surfaces
+      { id: "cli_entry", x: 150, y: 84, w: 186, h: 52, kind: "pill", title: "Batch CLI", sub: "500 cases · --resume / --dry" },
+      { id: "desk_entry", x: 150, y: 182, w: 186, h: 52, kind: "pill", title: "Campaign Desk / Ask", sub: "Web UI · /api/v1" },
+      { id: "clarify_reply", x: 455, y: 182, w: 194, h: 52, kind: "pill", title: "Clarify / Inventory Reply", sub: "Choices · No match · Explain" },
+      { id: "desk_answer", x: 3180, y: 132, w: 194, h: 52, kind: "pill", title: "Desk Answer & Delta", sub: "Live / Offline UI View" },
+      { id: "demo_ui", x: 3760, y: 132, w: 186, h: 52, kind: "pill", title: "Static UI & Demo", sub: "ui.html · Harbor Bean" },
+
+      // Lane 2: AI Agents
+      { id: "agent_spec", x: 1065, y: 355, w: 196, h: 66, kind: "agent", badge: "AGENT 1", title: "Rule & Spec Reader", sub: "spec_terms · model_text" },
+      { id: "agent_spec_retry", x: 1370, y: 355, w: 196, h: 66, kind: "agent", badge: "AGENT 1B", title: "Spec Retry", sub: "spec_retry · model_text" },
+      { id: "agent_describe", x: 1675, y: 500, w: 196, h: 66, kind: "agent", badge: "AGENT 2C", title: "Scene Describer", sub: "media_describe · <=4 sets" },
+      { id: "agent_vision", x: 1980, y: 350, w: 196, h: 66, kind: "agent", badge: "AGENT 2", title: "Vision Judge", sub: "media_check · model_vision" },
+      { id: "dec_joint", x: 2285, y: 350, w: 182, h: 80, kind: "decision", title: "2+ in Scope", sub: "All Pass or Fail?" },
+      { id: "agent_pair", x: 2285, y: 500, w: 196, h: 66, kind: "agent", badge: "AGENT 2B", title: "Pairwise Judge", sub: "media_pair · all versions" },
+      { id: "agent_planner", x: 2590, y: 350, w: 196, h: 66, kind: "agent", badge: "AGENT 3", title: "Plan Reviewer", sub: "planner · model_text" },
+      { id: "dec_plan_ok", x: 2590, y: 500, w: 182, h: 80, kind: "decision", title: "Guard Violations?" },
+      { id: "agent_repair", x: 2895, y: 350, w: 196, h: 66, kind: "agent", badge: "AGENT 3B", title: "Plan Repair", sub: "repair · model_text" },
+      { id: "dec_repaired", x: 2895, y: 500, w: 174, h: 78, kind: "decision", title: "Repaired Clean?" },
+      { id: "agent_escalate", x: 3180, y: 350, w: 196, h: 66, kind: "agent", badge: "AGENT 3C", title: "Escalated Reviewer", sub: "escalate · model_escalate" },
+      { id: "dec_escalated", x: 3180, y: 500, w: 176, h: 78, kind: "decision", title: "Escalated Clean?" },
+      { id: "code_fallback", x: 3470, y: 500, w: 190, h: 62, kind: "fallback", badge: "FALLBACK", title: "Strip Bad Prose", sub: "Keep draft if blocked" },
+
+      // Lane 3: Deterministic Code Gates
+      { id: "preflight", x: 455, y: 665, w: 190, h: 60, kind: "code", badge: "CODE", title: "Pre-Flight & Resume", sub: "Validate · Digest match" },
+      { id: "desk_router", x: 455, y: 810, w: 196, h: 60, kind: "code", badge: "CODE", title: "Intent & Resolver", sub: "parse_intent · resolve()" },
+      { id: "replay_gate", x: 760, y: 925, w: 190, h: 58, kind: "code", badge: "CODE", title: "Saved Reading Replay", sub: "TraceReadings · no LLM" },
+      { id: "dossier", x: 760, y: 665, w: 190, h: 60, kind: "code", badge: "CODE", title: "Cutoff Dossier", sub: "<= as_of · strip_audit" },
+      { id: "verify_terms", x: 1065, y: 665, w: 194, h: 60, kind: "code", badge: "CODE", title: "Verbatim Term Verifier", sub: "Quote · Numbers · Dates" },
+      { id: "dec_refused", x: 1370, y: 665, w: 176, h: 78, kind: "decision", title: "Fixable Refusal?" },
+      { id: "withheld_case", x: 1370, y: 890, w: 186, h: 58, kind: "fallback", badge: "WITHHELD", title: "Withhold Case", sub: "never_read -> error row" },
+      { id: "metrics_pass1", x: 1675, y: 665, w: 194, h: 60, kind: "code", badge: "CODE", title: "Metrics & Pass-1 Rules", sub: "Primary · Limit · Constrain" },
+      { id: "dec_creative", x: 1675, y: 810, w: 176, h: 78, kind: "decision", title: "Vision Needed?" },
+      { id: "media_prep", x: 1980, y: 810, w: 190, h: 60, kind: "code", badge: "CODE", title: "Media Crop & Audio", sub: "ffmpeg · PIL top-%" },
+      { id: "pass2_draft", x: 2285, y: 665, w: 194, h: 60, kind: "code", badge: "CODE", title: "Pass-2 Rules & Draft", sub: "Greedy fill() · Caps" },
+      { id: "test_gate", x: 2285, y: 810, w: 194, h: 60, kind: "code", badge: "CODE", title: "Test Gate & Cost", sub: "Settled=0 · Deadline" },
+      { id: "payload_builder", x: 2590, y: 665, w: 194, h: 60, kind: "code", badge: "CODE", title: "Payload Assembler", sub: "Metrics · Media · Draft" },
+      { id: "final_guards", x: 3180, y: 665, w: 196, h: 60, kind: "code", badge: "CODE", title: "Final Fill & Guards", sub: "Code USD · G1–G16" },
+      { id: "row_scrubber", x: 3180, y: 810, w: 196, h: 60, kind: "code", badge: "CODE", title: "Row & Trace Scrubber", sub: "JSON cells · Redact keys" },
+      { id: "evaluator", x: 3470, y: 810, w: 196, h: 60, kind: "code", badge: "CODE", title: "6-Layer Evaluator", sub: "L1–L5 · T1 · Self-test" },
+      { id: "packager", x: 3760, y: 810, w: 190, h: 60, kind: "code", badge: "CODE", title: "Packager & UI Build", sub: "package.py · build_ui" },
+
+      // Lane 4: Data, Cache & Artifacts
+      { id: "dataset_store", x: 150, y: 1120, w: 186, h: 64, kind: "store", title: "Dataset & Media", sub: "7 SQLite · Briefs · CSV" },
+      { id: "desk_db", x: 760, y: 1120, w: 186, h: 64, kind: "store", title: "Desk State & Traces", sub: "desk.sqlite · traces/" },
+      { id: "llm_circuit", x: 1675, y: 1120, w: 200, h: 60, kind: "code", badge: "CACHE+RETRY", title: "LLM Client & Cache", sub: "DiskCache · Backoff · JSON" },
+      { id: "fatal_halt", x: 2000, y: 1120, w: 186, h: 58, kind: "fallback", badge: "HALT", title: "Fatal Stop (Exit 2)", sub: "401/402/403 · Keep resume" },
+      { id: "outputs_store", x: 3180, y: 1120, w: 192, h: 64, kind: "store", title: "Outputs & Traces", sub: "output.csv · cases/*.json" },
+      { id: "eval_store", x: 3470, y: 1120, w: 192, h: 64, kind: "store", title: "Eval & Cost Reports", sub: "evaluation.md · usage.md" },
+      { id: "deliverables_store", x: 3760, y: 1120, w: 188, h: 64, kind: "store", title: "Deliverables", sub: "campaign-desk.zip · ui.html · dist" }
+    ],
+    edges: [
+      // Entry -> Code Gates
+      { from: "cli_entry", to: "preflight", fromPort: "E", toPort: "N", label: "batch / --cases", tone: "main", via: [[600, 84], [600, 610], [455, 610]], labelPos: [365, 84] },
+      { from: "desk_entry", to: "desk_router", fromPort: "S", toPort: "W", label: "ask / patch", tone: "main", via: [[150, 810]], labelPos: [150, 495] },
+      { from: "desk_router", to: "clarify_reply", fromPort: "N", toPort: "S", label: "clarify / explain", tone: "branch", via: [[310, 810], [310, 224], [455, 224]], labelPos: [310, 355] },
+      { from: "desk_router", to: "replay_gate", fromPort: "S", toPort: "W", label: "book (offline)", tone: "branch", via: [[455, 925]], labelPos: [555, 925] },
+      { from: "desk_router", to: "dossier", fromPort: "E", toPort: "S", label: "compare / live", tone: "yes", via: [[610, 810], [610, 735], [760, 735]], labelPos: [685, 735] },
+      { from: "replay_gate", to: "dossier", fromPort: "N", toPort: "S", label: "replay terms", tone: "branch" },
+
+      // Pre-flight & Dataset
+      { from: "dataset_store", to: "dossier", fromPort: "N", toPort: "W", label: "as_of slice", tone: "data", dashed: true, via: [[150, 1028], [640, 1028], [640, 665]], labelPos: [395, 1028] },
+      { from: "preflight", to: "dossier", fromPort: "E", toPort: "W", label: "todo", tone: "yes" },
+      { from: "preflight", to: "outputs_store", fromPort: "E", toPort: "W", label: "--resume hit (skip)", tone: "data", dashed: true, via: [[610, 665], [610, 1210], [3030, 1210], [3030, 1120]], labelPos: [1200, 1210] },
+      { from: "desk_db", to: "replay_gate", fromPort: "N", toPort: "S", label: "saved traces", tone: "data", dashed: true },
+
+      // Dossier -> Agent 1 Spec Reader -> Verify -> Retry loop
+      { from: "dossier", to: "agent_spec", fromPort: "N", toPort: "W", label: "request + limits", tone: "main", via: [[760, 355]], labelPos: [845, 355] },
+      { from: "agent_spec", to: "verify_terms", fromPort: "S", toPort: "N", label: "raw terms", tone: "main" },
+      { from: "verify_terms", to: "dec_refused", fromPort: "E", toPort: "W", label: "verified", tone: "main" },
+      { from: "dec_refused", to: "agent_spec_retry", fromPort: "N", toPort: "S", label: "fixable refusal", tone: "branch" },
+      { from: "agent_spec_retry", to: "verify_terms", fromPort: "W", toPort: "N", label: "merge & re-check", tone: "branch", via: [[1220, 355], [1220, 610], [1065, 610]], labelPos: [1220, 485] },
+      { from: "dec_refused", to: "withheld_case", fromPort: "S", toPort: "N", label: "2x no terms", tone: "fail" },
+      { from: "withheld_case", to: "outputs_store", fromPort: "S", toPort: "W", label: "error row", tone: "fail", via: [[1370, 968], [3050, 968], [3050, 1120]], labelPos: [2285, 968] },
+      { from: "dec_refused", to: "metrics_pass1", fromPort: "E", toPort: "W", label: "settled", tone: "yes" },
+
+      // Metrics -> Vision Decision -> Vision Judges -> Pass-2 Draft
+      { from: "metrics_pass1", to: "dec_creative", fromPort: "S", toPort: "N", label: "options", tone: "main" },
+      { from: "dec_creative", to: "pass2_draft", fromPort: "E", toPort: "W", label: "no vision", tone: "yes", via: [[1825, 810], [1825, 665]], labelPos: [1825, 735] },
+      { from: "dec_creative", to: "agent_describe", fromPort: "W", toPort: "W", label: "needs_vision", tone: "branch", via: [[1520, 810], [1520, 500]], labelPos: [1520, 588] },
+      { from: "dec_creative", to: "media_prep", fromPort: "E", toPort: "W", label: "unverified", tone: "branch", via: [[1825, 810], [1825, 848], [1865, 848], [1865, 810]], labelPos: [1825, 868] },
+      { from: "media_prep", to: "agent_vision", fromPort: "N", toPort: "S", label: "frames + sound", tone: "main" },
+      { from: "agent_vision", to: "dec_joint", fromPort: "E", toPort: "W", label: "verdict", tone: "main" },
+      { from: "dec_joint", to: "agent_pair", fromPort: "S", toPort: "N", label: "yes -> joint", tone: "branch" },
+      { from: "dec_joint", to: "pass2_draft", fromPort: "E", toPort: "N", label: "no / 1 ad", tone: "yes", via: [[2435, 350], [2435, 610], [2285, 610]], labelPos: [2435, 425] },
+      { from: "agent_pair", to: "pass2_draft", fromPort: "S", toPort: "N", label: "conditions", tone: "main" },
+      { from: "agent_describe", to: "payload_builder", fromPort: "E", toPort: "N", label: "shows + text", tone: "main", via: [[2130, 500], [2130, 612], [2590, 612]], labelPos: [2130, 560] },
+
+      // Pass-2 -> Test Gate -> Payload -> Agent 3 Planner / Repair / Escalate
+      { from: "pass2_draft", to: "test_gate", fromPort: "S", toPort: "N", label: "draft", tone: "main" },
+      { from: "test_gate", to: "payload_builder", fromPort: "E", toPort: "S", label: "test_cost", tone: "main", via: [[2590, 810]] },
+      { from: "pass2_draft", to: "payload_builder", fromPort: "E", toPort: "W", label: "facts", tone: "main" },
+      { from: "payload_builder", to: "agent_planner", fromPort: "W", toPort: "W", label: "payload", tone: "main", via: [[2455, 665], [2455, 350]], labelPos: [2455, 515] },
+      { from: "agent_planner", to: "dec_plan_ok", fromPort: "S", toPort: "N", label: "validate", tone: "main" },
+      { from: "dec_plan_ok", to: "final_guards", fromPort: "S", toPort: "N", label: "clean (draft)", tone: "yes", via: [[2590, 570], [3035, 570], [3035, 612], [3180, 612]], labelPos: [2740, 570] },
+      { from: "dec_plan_ok", to: "agent_repair", fromPort: "E", toPort: "W", label: "violations", tone: "branch", via: [[2740, 500], [2740, 350]], labelPos: [2740, 425] },
+      { from: "agent_repair", to: "dec_repaired", fromPort: "S", toPort: "N", label: "check", tone: "main" },
+      { from: "dec_repaired", to: "final_guards", fromPort: "S", toPort: "N", label: "clean (repaired)", tone: "yes", via: [[2895, 612], [3180, 612]], labelPos: [3020, 612] },
+      { from: "dec_repaired", to: "agent_escalate", fromPort: "E", toPort: "W", label: "invalid", tone: "branch", via: [[3035, 500], [3035, 350]], labelPos: [3035, 425] },
+      { from: "agent_escalate", to: "dec_escalated", fromPort: "S", toPort: "N", label: "check", tone: "main" },
+      { from: "dec_escalated", to: "final_guards", fromPort: "S", toPort: "N", label: "clean (escalated)", tone: "yes" },
+      { from: "dec_escalated", to: "code_fallback", fromPort: "E", toPort: "W", label: "fail / err", tone: "fail" },
+      { from: "code_fallback", to: "final_guards", fromPort: "S", toPort: "E", label: "fallback", tone: "fail", via: [[3470, 665]] },
+
+      // Guards -> Scrubber -> Outputs -> Evaluator -> Packager & UI
+      { from: "final_guards", to: "row_scrubber", fromPort: "S", toPort: "N", label: "checked", tone: "main" },
+      { from: "final_guards", to: "desk_answer", fromPort: "N", toPort: "S", label: "interactive turn", tone: "yes", via: [[3180, 612], [3605, 612], [3605, 210], [3180, 210]], labelPos: [3605, 425] },
+      { from: "row_scrubber", to: "outputs_store", fromPort: "S", toPort: "N", label: "row + trace", tone: "data" },
+      { from: "outputs_store", to: "evaluator", fromPort: "E", toPort: "S", label: "output + traces", tone: "data", via: [[3325, 1120], [3325, 810], [3470, 810]], labelPos: [3325, 965] },
+      { from: "evaluator", to: "eval_store", fromPort: "S", toPort: "N", label: "verdicts", tone: "data" },
+      { from: "eval_store", to: "packager", fromPort: "E", toPort: "S", label: "reports", tone: "data", via: [[3615, 1120], [3615, 810], [3760, 810]], labelPos: [3615, 965] },
+      { from: "packager", to: "deliverables_store", fromPort: "S", toPort: "N", label: "zip + smoke", tone: "data" },
+      { from: "packager", to: "demo_ui", fromPort: "N", toPort: "S", label: "build HTML UI", tone: "yes" },
+
+      // LLM Client & Cache shared bus
+      { from: "llm_circuit", to: "fatal_halt", fromPort: "E", toPort: "W", label: "401/402", tone: "fail" },
+      { from: "llm_circuit", to: "agent_vision", fromPort: "N", toPort: "S", label: "all LLM calls via cache", tone: "data", dashed: true, via: [[1675, 1028], [1825, 1028], [1825, 575], [1980, 575]], labelPos: [1825, 1028] }
+    ]
+  },
+
+  {
+    id: "vision",
+    tab: "2. Multimodal Vision & Joint Check",
+    width: 2140,
+    height: 940,
+    lanes: [
+      { id: "vis-cond", y: 20, h: 590, label: "BOOKING CREATIVE CONDITION CHECK (media_check + media_pair)", tone: "agent" },
+      { id: "vis-desc", y: 630, h: 290, label: "CREATIVE INSIGHT DESCRIPTION (media_describe)", tone: "code" }
+    ],
+    nodes: [
+      { id: "v_pass1", x: 140, y: 170, w: 180, h: 52, kind: "pill", title: "Pass-1 Constrain", sub: "All placement options" },
+      { id: "v_dec_unver", x: 420, y: 170, w: 184, h: 82, kind: "decision", title: "Blocked Only By", sub: "creative_unverified?" },
+      { id: "v_skip", x: 420, y: 350, w: 180, h: 58, kind: "code", badge: "CODE", title: "Skip Vision Check", sub: "Blocked by other rule" },
+      { id: "v_rules", x: 710, y: 170, w: 188, h: 60, kind: "code", badge: "CODE", title: "Load Creative Rules", sub: "ad_limits + keep_top_pct" },
+      { id: "v_dec_lib", x: 1000, y: 170, w: 176, h: 80, kind: "decision", title: "MediaLibrary &", sub: "Files Readable?" },
+      { id: "v_unavail", x: 1000, y: 350, w: 186, h: 58, kind: "fallback", badge: "HOLD", title: "Unverified (None)", sub: "Placement stays blocked" },
+      { id: "v_dec_type", x: 1280, y: 170, w: 172, h: 78, kind: "decision", title: "Media Type?" },
+      { id: "v_video_prep", x: 1560, y: 95, w: 196, h: 62, kind: "code", badge: "CODE", title: "Video Frames + Audio", sub: "Windows <=8 · volumedetect" },
+      { id: "v_img_prep", x: 1560, y: 245, w: 196, h: 62, kind: "code", badge: "CODE", title: "Image Prep & Crop", sub: "<=10 imgs · top keep_top_pct%" },
+      { id: "v_agent_check", x: 1870, y: 170, w: 196, h: 66, kind: "agent", badge: "AGENT 2", title: "Vision Judge", sub: "media_check.v3 · model_vision" },
+      { id: "v_parse", x: 1870, y: 350, w: 196, h: 60, kind: "code", badge: "CODE", title: "Parse Requirements", sub: "Any false -> Fail · All true -> Pass" },
+      { id: "v_dec_missed", x: 1560, y: 395, w: 182, h: 80, kind: "decision", title: "Pass AND", sub: "Missed Frames?" },
+      { id: "v_override_none", x: 1280, y: 395, w: 188, h: 58, kind: "fallback", badge: "FAIL-CLOSED", title: "Force Unverified", sub: "Never assume unseen passes" },
+      { id: "v_group", x: 1560, y: 540, w: 192, h: 60, kind: "code", badge: "CODE", title: "Group by scope_id", sub: "Check sibling versions" },
+      { id: "v_dec_joint", x: 1280, y: 540, w: 184, h: 82, kind: "decision", title: ">=2 Ads AND", sub: "(All Pass or All Fail)?" },
+      { id: "v_agent_pair", x: 960, y: 540, w: 198, h: 66, kind: "agent", badge: "AGENT 2B", title: "Joint Pair Comparator", sub: "media_pair.v1 · all shots" },
+      { id: "v_dec_pair_ok", x: 670, y: 540, w: 176, h: 80, kind: "decision", title: "Valid Reply &", sub: "No Missed Media?" },
+      { id: "v_keep_sep", x: 670, y: 395, w: 184, h: 58, kind: "code", badge: "CODE", title: "Keep Separate Verdict", sub: "Fallback on pair error" },
+      { id: "v_pass2", x: 140, y: 540, w: 186, h: 52, kind: "pill", title: "To Pass-2 Constrain", sub: "True / False / None map" },
+
+      { id: "d_entry", x: 140, y: 775, w: 186, h: 52, kind: "pill", title: "needs_vision OR", sub: "creative_wanted?" },
+      { id: "d_select", x: 440, y: 775, w: 194, h: 60, kind: "code", badge: "CODE", title: "Rank Target Ads", sub: "Named -> Peers -> Reportable" },
+      { id: "d_sample", x: 740, y: 775, w: 194, h: 60, kind: "code", badge: "CODE", title: "Sample Distinct Sets", sub: "Max 4 unique ad+windows" },
+      { id: "d_agent_desc", x: 1040, y: 775, w: 198, h: 66, kind: "agent", badge: "AGENT 2C", title: "Scene Describer", sub: "media_describe.v1 · vision" },
+      { id: "d_attach", x: 1345, y: 775, w: 194, h: 60, kind: "code", badge: "CODE", title: "Attach Descriptions", sub: "shows · visible_text · frames" },
+      { id: "d_payload", x: 1645, y: 775, w: 186, h: 52, kind: "pill", title: "To Planner Payload", sub: "Creative context ready" }
+    ],
+    edges: [
+      { from: "v_pass1", to: "v_dec_unver", fromPort: "E", toPort: "W", label: "check" },
+      { from: "v_dec_unver", to: "v_skip", fromPort: "S", toPort: "N", label: "no", tone: "branch" },
+      { from: "v_dec_unver", to: "v_rules", fromPort: "E", toPort: "W", label: "yes", tone: "yes" },
+      { from: "v_rules", to: "v_dec_lib", fromPort: "E", toPort: "W", label: "paths" },
+      { from: "v_dec_lib", to: "v_unavail", fromPort: "S", toPort: "N", label: "missing", tone: "fail" },
+      { from: "v_dec_lib", to: "v_dec_type", fromPort: "E", toPort: "W", label: "ok", tone: "yes" },
+      { from: "v_dec_type", to: "v_video_prep", fromPort: "N", toPort: "W", label: "video", tone: "branch", via: [[1280, 95]] },
+      { from: "v_dec_type", to: "v_img_prep", fromPort: "S", toPort: "W", label: "image", tone: "branch", via: [[1280, 245]] },
+      { from: "v_video_prep", to: "v_agent_check", fromPort: "E", toPort: "N", label: "shots + sound", via: [[1870, 95]] },
+      { from: "v_img_prep", to: "v_agent_check", fromPort: "E", toPort: "S", label: "cropped shots", via: [[1870, 245]] },
+      { from: "v_agent_check", to: "v_parse", fromPort: "S", toPort: "N", label: "JSON" },
+      { from: "v_parse", to: "v_dec_missed", fromPort: "S", toPort: "E", label: "verdict", via: [[1870, 395]] },
+      { from: "v_dec_missed", to: "v_override_none", fromPort: "W", toPort: "E", label: "yes", tone: "fail" },
+      { from: "v_override_none", to: "v_group", fromPort: "S", toPort: "W", label: "set None", tone: "fail", via: [[1280, 468], [1425, 468], [1425, 540]] },
+      { from: "v_dec_missed", to: "v_group", fromPort: "S", toPort: "N", label: "no", tone: "yes" },
+      { from: "v_group", to: "v_dec_joint", fromPort: "W", toPort: "E", label: "group" },
+      { from: "v_dec_joint", to: "v_agent_pair", fromPort: "W", toPort: "E", label: "yes -> compare", tone: "branch" },
+      { from: "v_dec_joint", to: "v_pass2", fromPort: "S", toPort: "S", label: "no -> keep separate", tone: "yes", via: [[1280, 598], [140, 598]] },
+      { from: "v_agent_pair", to: "v_dec_pair_ok", fromPort: "W", toPort: "E", label: "reply" },
+      { from: "v_dec_pair_ok", to: "v_keep_sep", fromPort: "N", toPort: "S", label: "error / missing", tone: "branch" },
+      { from: "v_keep_sep", to: "v_pass2", fromPort: "W", toPort: "N", label: "keep separate", tone: "main", via: [[140, 395]] },
+      { from: "v_dec_pair_ok", to: "v_pass2", fromPort: "W", toPort: "E", label: "valid -> update", tone: "yes" },
+
+      { from: "d_entry", to: "d_select", fromPort: "E", toPort: "W", label: "yes", tone: "yes" },
+      { from: "d_select", to: "d_sample", fromPort: "E", toPort: "W", label: "ads" },
+      { from: "d_sample", to: "d_agent_desc", fromPort: "E", toPort: "W", label: "JPEGs" },
+      { from: "d_agent_desc", to: "d_attach", fromPort: "E", toPort: "W", label: "shows" },
+      { from: "d_attach", to: "d_payload", fromPort: "E", toPort: "W", label: "media[]" }
+    ]
+  },
+
+  {
+    id: "extractor",
+    tab: "3. Rule Reader & Quote-Verify",
+    width: 1940,
+    height: 760,
+    nodes: [
+      { id: "e_in", x: 140, y: 215, w: 186, h: 52, kind: "pill", title: "Dossier Input", sub: "Question + active limits" },
+      { id: "e_agent1", x: 450, y: 215, w: 196, h: 66, kind: "agent", badge: "AGENT 1", title: "Rule & Spec Reader", sub: "spec_terms.v2 · no metrics" },
+      { id: "e_verify", x: 765, y: 215, w: 198, h: 64, kind: "code", badge: "CODE", title: "Quote & Number Check", sub: "Exact quote · Dates <= as_of" },
+      { id: "e_dec_refuse", x: 1085, y: 215, w: 180, h: 80, kind: "decision", title: "Fixable Refusal", sub: "or NO_TERMS?" },
+      { id: "e_agent1b", x: 1085, y: 395, w: 196, h: 66, kind: "agent", badge: "AGENT 1B", title: "Spec Retry", sub: "spec_retry + refused[]" },
+      { id: "e_dec_list", x: 765, y: 395, w: 178, h: 80, kind: "decision", title: "Second Reply", sub: "Has terms[]?" },
+      { id: "e_dec_first", x: 765, y: 565, w: 178, h: 80, kind: "decision", title: "First Reply Also", sub: "Missing terms?" },
+      { id: "e_abort", x: 1085, y: 565, w: 190, h: 60, kind: "fallback", badge: "WITHHELD", title: "Abort -> _withheld", sub: "never_read · error row" },
+      { id: "e_merge", x: 450, y: 395, w: 194, h: 60, kind: "code", badge: "CODE", title: "Merge & Re-Verify", sub: "Settle dated / stricter" },
+      { id: "e_bind", x: 1410, y: 215, w: 196, h: 62, kind: "code", badge: "CODE", title: "Safe Spec Binding", sub: "Model cannot forbid alone" },
+      { id: "e_unread", x: 1410, y: 395, w: 196, h: 62, kind: "code", badge: "CODE", title: "Unread Rule Guard", sub: "rule_unread · block test" },
+      { id: "e_out", x: 1730, y: 300, w: 186, h: 52, kind: "pill", title: "To Metrics Engine", sub: "Binding spec + terms" }
+    ],
+    edges: [
+      { from: "e_in", to: "e_agent1", fromPort: "E", toPort: "W", label: "request" },
+      { from: "e_agent1", to: "e_verify", fromPort: "E", toPort: "W", label: "raw JSON" },
+      { from: "e_verify", to: "e_dec_refuse", fromPort: "E", toPort: "W", label: "checked" },
+      { from: "e_dec_refuse", to: "e_bind", fromPort: "E", toPort: "W", label: "none", tone: "yes" },
+      { from: "e_dec_refuse", to: "e_agent1b", fromPort: "S", toPort: "N", label: "yes (retry)", tone: "branch" },
+      { from: "e_agent1b", to: "e_dec_list", fromPort: "W", toPort: "E", label: "reply" },
+      { from: "e_dec_list", to: "e_merge", fromPort: "W", toPort: "E", label: "yes", tone: "yes" },
+      { from: "e_merge", to: "e_bind", fromPort: "W", toPort: "N", label: "re-verified terms", tone: "yes", via: [[290, 395], [290, 95], [1410, 95]], labelPos: [850, 95] },
+      { from: "e_dec_list", to: "e_dec_first", fromPort: "S", toPort: "N", label: "no / error", tone: "fail" },
+      { from: "e_dec_first", to: "e_abort", fromPort: "E", toPort: "W", label: "yes", tone: "fail" },
+      { from: "e_dec_first", to: "e_bind", fromPort: "W", toPort: "S", label: "no (keep 1st)", tone: "branch", via: [[290, 565], [290, 505], [1255, 505], [1255, 295], [1410, 295]], labelPos: [470, 505] },
+      { from: "e_bind", to: "e_unread", fromPort: "S", toPort: "N", label: "spec" },
+      { from: "e_bind", to: "e_out", fromPort: "E", toPort: "N", label: "spec", via: [[1730, 215]] },
+      { from: "e_unread", to: "e_out", fromPort: "E", toPort: "S", label: "held pairs", via: [[1730, 395]] }
+    ]
+  },
+
+  {
+    id: "planner",
+    tab: "4. Planner, Repair & Escalate",
+    width: 1980,
+    height: 840,
+    nodes: [
+      { id: "p_in", x: 140, y: 180, w: 186, h: 52, kind: "pill", title: "Payload + Code Draft", sub: "Greedy fill() + test cost" },
+      { id: "p_agent3", x: 450, y: 180, w: 196, h: 66, kind: "agent", badge: "AGENT 3", title: "Plan Reviewer", sub: "planner.v2 · model_text" },
+      { id: "p_check1", x: 450, y: 350, w: 196, h: 62, kind: "code", badge: "CODE", title: "Parse & Guard Check", sub: "FORMAT · NOFIT · G2–G8 · G14" },
+      { id: "p_dec1", x: 760, y: 350, w: 174, h: 78, kind: "decision", title: "Any Problems?" },
+      { id: "p_agent3b", x: 760, y: 180, w: 196, h: 66, kind: "agent", badge: "AGENT 3B", title: "Plan Repair", sub: "repair.v1 · model_text" },
+      { id: "p_dec2", x: 1070, y: 180, w: 174, h: 78, kind: "decision", title: "Repaired Clean?" },
+      { id: "p_agent3c", x: 1380, y: 180, w: 198, h: 66, kind: "agent", badge: "AGENT 3C", title: "Escalated Reviewer", sub: "escalate · model_escalate" },
+      { id: "p_dec3", x: 1380, y: 350, w: 176, h: 78, kind: "decision", title: "Escalated Clean?" },
+      { id: "p_fallback", x: 1700, y: 350, w: 196, h: 66, kind: "fallback", badge: "FALLBACK", title: "Deterministic Fallback", sub: "Strip G14 · Keep code draft" },
+      { id: "p_fill", x: 1070, y: 530, w: 198, h: 62, kind: "code", badge: "CODE", title: "Deterministic fill()", sub: "Code computes every USD" },
+      { id: "p_guards", x: 1380, y: 530, w: 196, h: 62, kind: "code", badge: "CODE", title: "Final Guards G1–G16", sub: "Caps · Bookings · Prices" },
+      { id: "p_dec_broken", x: 1380, y: 700, w: 176, h: 78, kind: "decision", title: "Any Broken?" },
+      { id: "p_withdraw", x: 1700, y: 700, w: 192, h: 60, kind: "fallback", badge: "WITHDRAW", title: "Withdraw All ([])", sub: "stage = fallback" },
+      { id: "p_assemble", x: 1070, y: 700, w: 198, h: 62, kind: "code", badge: "CODE", title: "Assemble & Scrub", sub: "_in_words · refs · rationale" },
+      { id: "p_out", x: 760, y: 700, w: 186, h: 52, kind: "pill", title: "Row + Case Trace", sub: "output.csv · cases/*.json" }
+    ],
+    edges: [
+      { from: "p_in", to: "p_agent3", fromPort: "E", toPort: "W", label: "payload" },
+      { from: "p_agent3", to: "p_check1", fromPort: "S", toPort: "N", label: "raw plan" },
+      { from: "p_check1", to: "p_dec1", fromPort: "E", toPort: "W", label: "issues" },
+      { from: "p_dec1", to: "p_fill", fromPort: "S", toPort: "W", label: "clean (draft)", tone: "yes", via: [[760, 530]] },
+      { from: "p_dec1", to: "p_agent3b", fromPort: "N", toPort: "S", label: "problems", tone: "branch" },
+      { from: "p_agent3b", to: "p_dec2", fromPort: "E", toPort: "W", label: "check" },
+      { from: "p_dec2", to: "p_fill", fromPort: "S", toPort: "N", label: "clean (repaired)", tone: "yes" },
+      { from: "p_dec2", to: "p_agent3c", fromPort: "E", toPort: "W", label: "invalid", tone: "branch" },
+      { from: "p_agent3c", to: "p_dec3", fromPort: "S", toPort: "N", label: "check" },
+      { from: "p_dec3", to: "p_fill", fromPort: "S", toPort: "N", label: "clean (escalated)", tone: "yes", via: [[1380, 445], [1070, 445]] },
+      { from: "p_dec3", to: "p_fallback", fromPort: "E", toPort: "W", label: "fail / err", tone: "fail" },
+      { from: "p_fallback", to: "p_fill", fromPort: "S", toPort: "E", label: "safe plan or None", tone: "fail", via: [[1700, 470], [1220, 470], [1220, 530]] },
+      { from: "p_fill", to: "p_guards", fromPort: "E", toPort: "W", label: "USD" },
+      { from: "p_guards", to: "p_dec_broken", fromPort: "S", toPort: "N", label: "check" },
+      { from: "p_dec_broken", to: "p_withdraw", fromPort: "E", toPort: "W", label: "yes", tone: "fail" },
+      { from: "p_withdraw", to: "p_assemble", fromPort: "S", toPort: "S", label: "empty []", tone: "fail", via: [[1700, 785], [1070, 785]] },
+      { from: "p_dec_broken", to: "p_assemble", fromPort: "W", toPort: "E", label: "no", tone: "yes" },
+      { from: "p_assemble", to: "p_out", fromPort: "W", toPort: "E", label: "row" }
+    ]
+  },
+
+  {
+    id: "desk",
+    tab: "5. Campaign Desk & Ask",
+    width: 2120,
+    height: 940,
+    nodes: [
+      { id: "k_in", x: 140, y: 225, w: 186, h: 52, kind: "pill", title: "Desk / Ask Input", sub: "Text · Choice · Control · Case" },
+      { id: "k_dec_input", x: 430, y: 225, w: 176, h: 80, kind: "decision", title: "Input Type?" },
+      { id: "k_choice", x: 430, y: 95, w: 190, h: 58, kind: "code", badge: "CODE", title: "Restore Pending Choice", sub: "parent.choices[choice_id]" },
+      { id: "k_orig", x: 430, y: 375, w: 190, h: 58, kind: "code", badge: "CODE", title: "Reset to Original Case", sub: "scenario_id · clear Frame" },
+      { id: "k_intent", x: 740, y: 225, w: 196, h: 62, kind: "code", badge: "CODE", title: "Parse Intent & Clash", sub: "parse_intent · conflicts()" },
+      { id: "k_dec_gate", x: 1050, y: 225, w: 180, h: 80, kind: "decision", title: "Clash / Switch /", sub: "Unsupported?" },
+      { id: "k_reject", x: 1050, y: 95, w: 192, h: 58, kind: "fallback", badge: "STOP", title: "Clarify / No Match", sub: "Which brand? / Suggestions" },
+      { id: "k_dec_explain", x: 1050, y: 385, w: 176, h: 78, kind: "decision", title: "Explain Saved", sub: "Match?" },
+      { id: "k_explain_out", x: 1360, y: 385, w: 192, h: 58, kind: "pill", title: "Saved Why Answer", sub: "From evidence_turn_id" },
+      { id: "k_resolve", x: 740, y: 540, w: 196, h: 62, kind: "code", badge: "CODE", title: "Scenario Resolver", sub: "IDs -> Brand -> Place -> Date" },
+      { id: "k_dec_res", x: 1050, y: 540, w: 176, h: 80, kind: "decision", title: "Resolution?" },
+      { id: "k_clarify", x: 1050, y: 715, w: 192, h: 58, kind: "pill", title: "Clarify Scenario Cards", sub: "Save pending choices" },
+      { id: "k_inv", x: 740, y: 715, w: 190, h: 58, kind: "pill", title: "Inventory List", sub: "Delivered ads + dates" },
+      { id: "k_view", x: 1360, y: 540, w: 196, h: 62, kind: "code", badge: "CODE", title: "Patch RequestView", sub: "Budget · Cutoff · Limit · Only" },
+      { id: "k_dec_mode", x: 1660, y: 540, w: 176, h: 80, kind: "decision", title: "Compare or", sub: "Book Mode?" },
+      { id: "k_compare", x: 1660, y: 375, w: 190, h: 58, kind: "code", badge: "CODE", title: "Comparison Rows", sub: "Metrics + citations only" },
+      { id: "k_dec_live", x: 1660, y: 715, w: 176, h: 80, kind: "decision", title: "Offline or Live?" },
+      { id: "k_offline", x: 1360, y: 715, w: 196, h: 62, kind: "code", badge: "OFFLINE", title: "Saved TraceReadings", sub: "replay_client · unread_notes" },
+      { id: "k_live", x: 1960, y: 715, w: 192, h: 66, kind: "agent", badge: "LIVE PIPELINE", title: "Core run_case + Vision", sub: "OpenAI + MediaLibrary" },
+      { id: "k_eval", x: 1660, y: 865, w: 196, h: 60, kind: "code", badge: "CODE", title: "Conversation Check", sub: "check_answer · fail -> drop plan" },
+      { id: "k_save", x: 1960, y: 865, w: 188, h: 64, kind: "store", title: "desk.sqlite + Delta", sub: "Save TurnRecord · TurnResult" }
+    ],
+    edges: [
+      { from: "k_in", to: "k_dec_input", fromPort: "E", toPort: "W", label: "input" },
+      { from: "k_dec_input", to: "k_choice", fromPort: "N", toPort: "S", label: "choice_id", tone: "branch" },
+      { from: "k_dec_input", to: "k_orig", fromPort: "S", toPort: "N", label: "scenario_id", tone: "branch" },
+      { from: "k_dec_input", to: "k_intent", fromPort: "E", toPort: "W", label: "message" },
+      { from: "k_choice", to: "k_view", fromPort: "N", toPort: "N", label: "resolved scenario", tone: "yes", via: [[430, 32], [1505, 32], [1505, 470], [1360, 470]], labelPos: [980, 32] },
+      { from: "k_orig", to: "k_view", fromPort: "E", toPort: "W", label: "scenario", tone: "yes", via: [[585, 375], [585, 455], [1215, 455], [1215, 540]] },
+      { from: "k_intent", to: "k_dec_gate", fromPort: "E", toPort: "W", label: "intent" },
+      { from: "k_dec_gate", to: "k_reject", fromPort: "N", toPort: "S", label: "yes", tone: "fail" },
+      { from: "k_dec_gate", to: "k_dec_explain", fromPort: "S", toPort: "N", label: "no", tone: "yes" },
+      { from: "k_dec_explain", to: "k_explain_out", fromPort: "E", toPort: "W", label: "yes", tone: "yes" },
+      { from: "k_dec_explain", to: "k_resolve", fromPort: "W", toPort: "N", label: "no / other", tone: "main", via: [[740, 385]] },
+      { from: "k_resolve", to: "k_dec_res", fromPort: "E", toPort: "W", label: "status" },
+      { from: "k_dec_res", to: "k_clarify", fromPort: "S", toPort: "N", label: "clarify", tone: "branch" },
+      { from: "k_dec_res", to: "k_inv", fromPort: "W", toPort: "N", label: "inventory", tone: "branch", via: [[895, 540], [895, 645], [740, 645]] },
+      { from: "k_dec_res", to: "k_view", fromPort: "E", toPort: "W", label: "resolved", tone: "yes" },
+      { from: "k_view", to: "k_dec_mode", fromPort: "E", toPort: "W", label: "view" },
+      { from: "k_dec_mode", to: "k_compare", fromPort: "N", toPort: "S", label: "compare", tone: "branch" },
+      { from: "k_compare", to: "k_eval", fromPort: "E", toPort: "E", label: "rows", tone: "main", via: [[1805, 375], [1805, 835], [1780, 835]] },
+      { from: "k_dec_mode", to: "k_dec_live", fromPort: "S", toPort: "N", label: "book", tone: "yes" },
+      { from: "k_dec_live", to: "k_offline", fromPort: "W", toPort: "E", label: "offline", tone: "branch" },
+      { from: "k_dec_live", to: "k_live", fromPort: "E", toPort: "W", label: "live", tone: "yes" },
+      { from: "k_offline", to: "k_eval", fromPort: "S", toPort: "W", label: "trace / held", via: [[1360, 865]] },
+      { from: "k_live", to: "k_eval", fromPort: "S", toPort: "N", label: "trace + cost", via: [[1960, 790], [1660, 790]] },
+      { from: "k_eval", to: "k_save", fromPort: "E", toPort: "W", label: "verified", tone: "yes" }
+    ]
+  },
+
+  {
+    id: "eval_llm",
+    tab: "6. LLM Circuit, Evaluator & Packager",
+    width: 2100,
+    height: 980,
+    lanes: [
+      { id: "band-llm", y: 20, h: 344, label: "LLM CLIENT, DISKCACHE & RESILIENCE CIRCUIT", tone: "agent" },
+      { id: "band-eval", y: 382, h: 350, label: "6-LAYER EVALUATOR & SELF-TEST SUITE", tone: "code" },
+      { id: "band-pack", y: 750, h: 210, label: "RELEASE BUNDLE & UI BUILDERS", tone: "store" }
+    ],
+    nodes: [
+      // Band 1: LLM Transport & Cache
+      { id: "l_call", x: 140, y: 185, w: 184, h: 52, kind: "pill", title: "Agent JSON Call", sub: "Text or Vision + images" },
+      { id: "l_dec_cache", x: 430, y: 185, w: 176, h: 78, kind: "decision", title: "DiskCache Hit?", sub: "(--no-cache off)" },
+      { id: "l_cached", x: 430, y: 76, w: 184, h: 54, kind: "pill", title: "Return Cached JSON", sub: "cached=True · $0" },
+      { id: "l_http", x: 725, y: 185, w: 190, h: 60, kind: "code", badge: "HTTP", title: "OpenAI Backend", sub: "chat.completions.create" },
+      { id: "l_dec_status", x: 1020, y: 185, w: 176, h: 80, kind: "decision", title: "Response?" },
+      { id: "l_fatal", x: 1020, y: 292, w: 192, h: 54, kind: "fallback", badge: "FATAL", title: "FatalLLMError", sub: "401/402/403 -> Stop run" },
+      { id: "l_400", x: 1020, y: 76, w: 192, h: 54, kind: "code", badge: "FALLBACK", title: "400: Drop Format/Effort", sub: "Retry without param" },
+      { id: "l_backoff", x: 1320, y: 76, w: 192, h: 54, kind: "code", badge: "RETRY", title: "429/5xx: Backoff", sub: "1s -> 3s -> 9s -> LLMError" },
+      { id: "l_json", x: 1320, y: 185, w: 190, h: 60, kind: "code", badge: "CODE", title: "parse_object Check", sub: "Valid JSON object?" },
+      { id: "l_dec_json", x: 1615, y: 185, w: 176, h: 78, kind: "decision", title: "Valid JSON?" },
+      { id: "l_double", x: 1615, y: 292, w: 194, h: 54, kind: "code", badge: "RETRY", title: "Double max_tokens", sub: "Retry once -> else LLMError" },
+      { id: "l_save_cache", x: 1925, y: 185, w: 186, h: 58, kind: "store", title: "Cache & Return", sub: "DiskCache + UsageRow" },
+
+      // Band 2: 6-Layer Evaluator
+      { id: "ev_in", x: 140, y: 550, w: 184, h: 62, kind: "store", title: "Output + Traces", sub: "output.csv · cases/*.json" },
+      { id: "ev_l1", x: 450, y: 444, w: 190, h: 56, kind: "code", badge: "L1", title: "Contract (C1–C13)", sub: "Shape · JSON · Budget" },
+      { id: "ev_l2", x: 450, y: 520, w: 190, h: 56, kind: "code", badge: "L2", title: "Invariants (I1–I12)", sub: "Eligibility · Caps · Leakage" },
+      { id: "ev_l4", x: 450, y: 596, w: 190, h: 56, kind: "code", badge: "L4", title: "Recompute Engine", sub: "Independent math & arms" },
+      { id: "ev_l3", x: 775, y: 444, w: 194, h: 56, kind: "code", badge: "L3", title: "Grounding & Claims", sub: "Numbers · IDs · Randomised" },
+      { id: "ev_t1", x: 775, y: 520, w: 194, h: 56, kind: "code", badge: "T1", title: "Terms Audit", sub: "Bookings vs trace terms" },
+      { id: "ev_l5", x: 775, y: 596, w: 194, h: 56, kind: "code", badge: "L5", title: "Sample Score", sub: "Vs sample_output.csv" },
+      { id: "ev_selftest", x: 450, y: 676, w: 190, h: 54, kind: "code", badge: "SELF-TEST", title: "Mutation Suite", sub: "Inject bugs -> verify caught" },
+      { id: "ev_merge", x: 1095, y: 530, w: 194, h: 62, kind: "code", badge: "CODE", title: "Aggregate Verdicts", sub: "PASS / WARN / FAIL per case" },
+      { id: "ev_out", x: 1415, y: 530, w: 196, h: 64, kind: "store", title: "Evaluation Reports", sub: "results.json · eval.md · usage.md" },
+
+      // Band 3: Release Bundle & UI Builders
+      { id: "pk_in", x: 140, y: 858, w: 184, h: 62, kind: "store", title: "code/ + Traces", sub: "Output + Reports" },
+      { id: "pk_audit", x: 450, y: 858, w: 196, h: 60, kind: "code", badge: "CODE", title: "Key, Path & Drift Check", sub: "No secrets · Traces match CSV" },
+      { id: "pk_stage", x: 775, y: 858, w: 192, h: 60, kind: "code", badge: "CODE", title: "Stage & Zip bundle", sub: "release-stage/" },
+      { id: "pk_smoke", x: 1095, y: 858, w: 196, h: 60, kind: "code", badge: "VERIFY", title: "Clean Extract Dry-Run", sub: "Temp folder smoke test" },
+      { id: "pk_ui", x: 1415, y: 858, w: 196, h: 60, kind: "code", badge: "BUILDERS", title: "UI & Demo Builders", sub: "build_ui · build_demo" },
+      { id: "pk_out", x: 1740, y: 858, w: 192, h: 60, kind: "pill", title: "Release Ready", sub: "campaign-desk.zip · ui.html · dist" }
+    ],
+    edges: [
+      // LLM Circuit
+      { from: "l_call", to: "l_dec_cache", fromPort: "E", toPort: "W", label: "hash" },
+      { from: "l_dec_cache", to: "l_cached", fromPort: "N", toPort: "S", label: "hit", tone: "yes" },
+      { from: "l_dec_cache", to: "l_http", fromPort: "E", toPort: "W", label: "miss", tone: "branch" },
+      { from: "l_http", to: "l_dec_status", fromPort: "E", toPort: "W", label: "reply" },
+      { from: "l_dec_status", to: "l_fatal", fromPort: "S", toPort: "N", label: "401/402", tone: "fail" },
+      { from: "l_dec_status", to: "l_400", fromPort: "N", toPort: "S", label: "400", tone: "branch" },
+      { from: "l_400", to: "l_http", fromPort: "W", toPort: "N", label: "retry", tone: "branch", via: [[725, 76]] },
+      { from: "l_dec_status", to: "l_backoff", fromPort: "N", toPort: "W", label: "429/5xx", tone: "branch", via: [[1165, 132], [1165, 76]], labelPos: [1165, 102] },
+      { from: "l_backoff", to: "l_http", fromPort: "N", toPort: "N", label: "retry <=3", tone: "branch", via: [[1320, 34], [725, 34]] },
+      { from: "l_dec_status", to: "l_json", fromPort: "E", toPort: "W", label: "200 OK", tone: "yes" },
+      { from: "l_json", to: "l_dec_json", fromPort: "E", toPort: "W", label: "parse" },
+      { from: "l_dec_json", to: "l_double", fromPort: "S", toPort: "N", label: "invalid", tone: "branch" },
+      { from: "l_double", to: "l_http", fromPort: "S", toPort: "S", label: "retry 2x tokens", tone: "branch", via: [[1615, 344], [725, 344]], labelPos: [1220, 344] },
+      { from: "l_dec_json", to: "l_save_cache", fromPort: "E", toPort: "W", label: "valid", tone: "yes" },
+
+      // Evaluator
+      { from: "ev_in", to: "ev_l1", fromPort: "E", toPort: "W", label: "rows", via: [[305, 550], [305, 444]], labelPos: [305, 495] },
+      { from: "ev_in", to: "ev_l2", fromPort: "E", toPort: "W", via: [[305, 550], [305, 520]] },
+      { from: "ev_in", to: "ev_l4", fromPort: "E", toPort: "W", label: "store", via: [[305, 550], [305, 596]], labelPos: [305, 622] },
+      { from: "ev_l1", to: "ev_l3", fromPort: "E", toPort: "W", label: "check" },
+      { from: "ev_l2", to: "ev_t1", fromPort: "E", toPort: "W", label: "traces" },
+      { from: "ev_l4", to: "ev_l5", fromPort: "E", toPort: "W", label: "samples" },
+      { from: "ev_l3", to: "ev_merge", fromPort: "E", toPort: "N", label: "findings", via: [[1095, 444]] },
+      { from: "ev_t1", to: "ev_merge", fromPort: "E", toPort: "W", label: "audit" },
+      { from: "ev_l5", to: "ev_merge", fromPort: "E", toPort: "S", label: "scores", via: [[1095, 596]] },
+      { from: "ev_selftest", to: "ev_merge", fromPort: "E", toPort: "S", label: "all caught?", tone: "branch", via: [[1095, 676]] },
+      { from: "ev_merge", to: "ev_out", fromPort: "E", toPort: "W", label: "write", tone: "data" },
+
+      // Packager
+      { from: "pk_in", to: "pk_audit", fromPort: "E", toPort: "W", label: "check" },
+      { from: "ev_out", to: "pk_audit", fromPort: "S", toPort: "N", label: "reports fresh", tone: "data", dashed: true, via: [[1415, 780], [450, 780]] },
+      { from: "pk_audit", to: "pk_stage", fromPort: "E", toPort: "W", label: "clean", tone: "yes" },
+      { from: "pk_stage", to: "pk_smoke", fromPort: "E", toPort: "W", label: "zip" },
+      { from: "pk_smoke", to: "pk_ui", fromPort: "E", toPort: "W", label: "pass", tone: "yes" },
+      { from: "pk_ui", to: "pk_out", fromPort: "E", toPort: "W", label: "done", tone: "yes" }
+    ]
+  }
+];

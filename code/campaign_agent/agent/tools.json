@@ -1,0 +1,640 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "resolve_entity",
+      "description": "Map a name the user wrote (brand, city, ad, platform, case) to dataset IDs. Call first whenever the user names something. Returns candidates with scores; if several close candidates, ask_user. A name it does not know is also searched by words and by meaning: only a fact from this tool saying so shows that something is not in the data. A description ('our pickup video', 'the text ad') is not a name.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The name the user meant, as it would be written in full: expand nicknames, abbreviations, typos and other languages. For an ad, case or placement keep its ID ('ad 12' -> 'ad_12')."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Expected kind",
+            "enum": [
+              "brand",
+              "campaign",
+              "region",
+              "ad",
+              "case",
+              "platform",
+              "any"
+            ]
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": "Restrict to this campaign if known"
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_campaign",
+      "description": "Brief and headline numbers of a campaign: client, goal, primary metric, qualifying outcome, total budget, testing allowance, regions, number of decision snapshots. Leave campaign_id out to get every campaign at once, largest budget first (for 'which campaign / which client has the most ...').",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "description": "e.g. campaign_03"
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_ads",
+      "description": "List a campaign's own ads with format, copy, CTA, media. Use for 'which/how many ads'. Peers (competitors) only if include_peers.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "description": ""
+          },
+          "include_peers": {
+            "type": "boolean",
+            "description": "Include competitor reference ads"
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "text|video|image filter"
+          },
+          "region": {
+            "type": "string",
+            "description": "Only ads delivered in this region"
+          },
+          "case_id": {
+            "type": "string",
+            "description": "Only ads in this snapshot"
+          }
+        },
+        "required": [
+          "campaign_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "list_placements",
+      "description": "Placements (scopes) with region, platform, channel, audience, eligibility and spend cap, grouped by case.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "description": ""
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "platform": {
+            "type": "string",
+            "description": ""
+          },
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "eligible_only": {
+            "type": "boolean",
+            "description": ""
+          }
+        },
+        "required": [
+          "campaign_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "search_catalog",
+      "description": "Search campaigns, decisions or ads by meaning, words and exact figures and dates, when the user describes something instead of naming it. Returns the three closest, each with what matched. Give every figure, date and required minimum the user wrote, all in one call: they belong to decisions, so a search that has any returns decisions. Nothing found in two ways is reported as not in the data; anything less is not.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What the user said about it, in their words."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "campaign",
+              "case",
+              "ad"
+            ],
+            "description": "What is looked for."
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": "Restrict to this campaign if known"
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "budget_usd": {
+            "type": "number",
+            "description": "A budget the user wrote; marks decisions recorded with it."
+          },
+          "min_confirmed_outcomes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "A minimum of confirmed results the user wrote."
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date the decision was made, if the user wrote it"
+          },
+          "deadline": {
+            "type": "string",
+            "description": "ISO booking deadline, if the user wrote it"
+          },
+          "secondary_limit_pct": {
+            "type": "number",
+            "description": "A rate ceiling the user wrote"
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_cases",
+      "description": "Find decision snapshots (cases) by the user's own words about them, or by place, dates, goal or completed test. Use to find or disambiguate which decision the user means. With question, no campaign is needed, and identical recorded questions are all returned. Money the user plans or wants to spend is not a filter and does not pick a decision; each row carries that decision's own recorded budget.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": "What the user wrote about the decision, in their words. Matched against the recorded question of every decision."
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": ""
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "as_of_from": {
+            "type": "string",
+            "description": "ISO date"
+          },
+          "as_of_to": {
+            "type": "string",
+            "description": "ISO date"
+          },
+          "objective": {
+            "type": "string",
+            "description": "",
+            "enum": [
+              "cost_per_outcome",
+              "net_value",
+              "max_confirmed_outcomes"
+            ]
+          },
+          "has_completed_ab_test": {
+            "type": "boolean",
+            "description": ""
+          },
+          "limit": {
+            "type": "integer",
+            "description": "max results",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_performance",
+      "description": "Compute performance from deliveries and outcome reports. Code does all math. Default scope is ONE case. Set pool_across_cases when the user asks for all history, or which ad is best, worst, useless or worth money with no decision named: repeated records are counted once, and cost, runs and spend come per ad.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "description": ""
+          },
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "ad_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ad IDs"
+          },
+          "delivery_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "delivery IDs"
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "cost_per_outcome|outcomes|spend|ctr|impressions|clicks|net_value"
+          },
+          "group_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ad|scope|case|date|region|format"
+          },
+          "pool_across_cases": {
+            "type": "boolean",
+            "description": "Aggregate across snapshots, de-duplicated"
+          }
+        },
+        "required": [
+          "campaign_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_ab_tests",
+      "description": "A/B comparisons: arms, deliveries, ads, what changed, what was held fixed, per-arm cost per outcome. Only source for causal claims. Use this first for 'the test' or 'the comparison': it finds the test itself, so no case is needed.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "campaign_id": {
+            "type": "string",
+            "description": ""
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          },
+          "status": {
+            "type": "string",
+            "description": "",
+            "enum": [
+              "completed",
+              "any"
+            ]
+          }
+        },
+        "required": [
+          "campaign_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_guardrail",
+      "description": "Secondary metric (e.g. seven_day_uninstall_rate) vs a limit: rate, pass/fail/pending, settles_on. Use it for 'can we fund X', 'why not fund X', 'is X allowed', 'does X pass', for the case in the conversation state. Leave ad_ids out to see every ad of the place: why one is refused is clearer beside what does pass. For every ad over all history (which ad is best or worth money with no decision named), give campaign_id and pool_across_cases true instead of case_id.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "description": "The decision to check. Leave out with pool_across_cases."
+          },
+          "campaign_id": {
+            "type": "string",
+            "description": "With pool_across_cases"
+          },
+          "pool_across_cases": {
+            "type": "boolean",
+            "description": "Each ad's rate over all recorded history"
+          },
+          "ad_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": ""
+          },
+          "region": {
+            "type": "string",
+            "description": ""
+          },
+          "limit_pct": {
+            "type": "number",
+            "description": "Override limit for a what-if"
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_limits",
+      "description": "Spend caps for a case: scope caps and ad limits, with effective/upcoming state at as_of and deadline, and rule text. Money caps only: whether an ad passes the guardrail is check_guardrail.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          },
+          "deadline": {
+            "type": "string",
+            "description": "ISO date"
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_video_segments",
+      "description": "Per-segment playbacks and CTA clicks per 100 playbacks for a video ad's deliveries.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ad_id": {
+            "type": "string",
+            "description": ""
+          },
+          "delivery_id": {
+            "type": "string",
+            "description": ""
+          },
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "inspect_creative",
+      "description": "Look at an ad's image or video frames with vision and answer a question about what is shown. Costly: only for creative/edit questions.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ad_id": {
+            "type": "string",
+            "description": ""
+          },
+          "question": {
+            "type": "string",
+            "description": ""
+          },
+          "start_ms": {
+            "type": "integer",
+            "description": ""
+          },
+          "end_ms": {
+            "type": "integer",
+            "description": ""
+          }
+        },
+        "required": [
+          "ad_id",
+          "question"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "plan_budget",
+      "description": "Run the verified budget planner for one case, optionally with changes. Only tool that produces allocations. Guards enforce caps, limits, eligibility, peers. Use it for what to book, and for any what-if on a decision's budget, evidence date, deadline, limit or places. When the user's words fit several decisions, one call plans them all side by side.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "description": ""
+          },
+          "budget_cents": {
+            "type": "integer",
+            "description": "",
+            "minimum": 0
+          },
+          "as_of": {
+            "type": "string",
+            "description": "ISO date YYYY-MM-DD. Evidence reported after it is invisible. Omit to keep the date set earlier in this conversation, else the decision's own; after a what-if date, pass the decision's date to go back."
+          },
+          "deadline": {
+            "type": "string",
+            "description": "ISO date"
+          },
+          "secondary_limit_pct": {
+            "type": "number"
+          },
+          "regions_only": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Spend only in these places. Set it only when the user wants the money kept to them (\"Boston only\"). A question about what changes in one place keeps the whole plan: leave this out."
+          },
+          "exclude_ad_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "ad IDs"
+          },
+          "min_confirmed_outcomes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The fewest confirmed results the user requires before an unproven option is funded. Only a number the user wrote."
+          }
+        },
+        "required": [
+          "case_id"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "compare_turns",
+      "description": "Show what changed between two budget plans of this conversation: the plan made just before (previous) and the one plan_budget has just made (current). Call plan_budget once with the change, then this: when nothing was planned earlier in the conversation it compares with the plan on the recorded values, so never plan the unchanged case yourself.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "turn_a": {
+            "type": "string",
+            "enum": [
+              "previous"
+            ],
+            "description": "Leave out: the earlier plan."
+          },
+          "turn_b": {
+            "type": "string",
+            "enum": [
+              "current"
+            ],
+            "description": "Leave out: the plan just made."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "ask_user",
+      "description": "End the turn with one clarifying question, only when a needed choice changes the answer and cannot reasonably be assumed; never guess money, dates or which case. An ID an option names must come from a tool result. An option may also set a free choice: all history, a city, a deadline.",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "type": "string",
+            "description": ""
+          },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "resolves": {
+                  "type": "object",
+                  "description": "What choosing this option settles, when it settles something. Keys: case_id, campaign_id, region, ad_ids, pool_across_cases, comparison_id, scope ('all_history_pooled'), deadline (YYYY-MM-DD).",
+                  "properties": {
+                    "case_id": {
+                      "type": "string"
+                    },
+                    "campaign_id": {
+                      "type": "string"
+                    },
+                    "region": {
+                      "type": "string"
+                    },
+                    "ad_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pool_across_cases": {
+                      "type": "boolean"
+                    },
+                    "comparison_id": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "all_history_pooled"
+                      ]
+                    },
+                    "deadline": {
+                      "type": "string",
+                      "description": "ISO date YYYY-MM-DD"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "question",
+          "options"
+        ]
+      }
+    }
+  }
+]

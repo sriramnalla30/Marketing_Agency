@@ -1,4 +1,4 @@
-"""The two reports of a submission, built from the run folder and the evaluator's findings. Nothing is typed by
+"""The two reports of a batch run, built from the run folder and the evaluator's findings. Nothing is typed by
 hand: every figure comes from the traces, the summary, the output file or the checks."""
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .findings import ERROR, WARNING
 from .sample_score import score
 
 SAMPLE_REQUESTS = "sample_marketing_requests.csv"
-# The three things the challenge asks to be reviewed, and the checks that answer each.
+# The three things a reviewer checks, and the checks that answer each.
 AREAS = (
     ("Evidence: the right records, visible at the cutoff, and cited",
      ("C12_evidence", "I5_citation", "I6_leakage", "I11_foreign_ref", "L3_evidence")),

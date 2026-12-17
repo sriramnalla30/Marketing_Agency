@@ -10,19 +10,17 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#app" id="skip">Skip to content</a>
 <header class="topbar">
-<div class="topbar-in">
-<div class="brand">Campaign <b>Desk</b></div>
-<nav class="nav" aria-label="Screens">
-<a href="#/">Overview</a>
-<a href="#/cases">Cases</a>
-<a href="#/evaluator">Evaluator</a>
-<a href="#/cost">Cost</a>
-</nav>
+<div class="navpill">
+<span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+<span class="brand">Campaign <b>Desk</b></span>
+<nav class="nav" id="nav" aria-label="Screens"></nav>
 <button type="button" class="theme" id="theme">Dark</button>
 </div>
 </header>
 <main class="shell" id="app" tabindex="-1"></main>
+<p class="sr-only" id="announce" role="status" aria-live="polite"></p>
 <script type="application/json" id="data">/*DATA*/</script>
 <script>
 /*SCRIPT*/

@@ -57,7 +57,7 @@ def errors(store, dataset_dir, tmp_path, result, requests="sample_marketing_requ
     path = tmp_path / "output.csv"
     write_output(path, [result.row])
     wanted = [r for r in read_csv(dataset_dir / requests)[1] if r["case_id"] == result.row["case_id"]]
-    return [f for f in evaluate(store, path, wanted, "submission") if f.severity == "error"]
+    return [f for f in evaluate(store, path, wanted, "release") if f.severity == "error"]
 
 
 def test_the_accepted_draft_is_written_and_passes_the_evaluator(store, dataset_dir, tmp_path):

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Architecture Flow Diagrams</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Campaign Agent Flow</span>
+      </div>
+      <nav class="tabs" id="tabs" aria-label="Architecture Diagrams"></nav>
+      <div class="controls">
+        <button type="button" class="btn" id="btn-fit" title="Fit diagram to screen (0)">Fit</button>
+        <button type="button" class="btn" id="btn-out" title="Zoom out (-)">−</button>
+        <span class="zoom-label" id="zoom-label">100%</span>
+        <button type="button" class="btn" id="btn-in" title="Zoom in (+)">+</button>
+        <button type="button" class="btn" id="btn-one" title="Reset 100%">100%</button>
+        <button type="button" class="btn" id="btn-svg" title="Download SVG">Export SVG</button>
+        <button type="button" class="btn" id="btn-theme">Dark</button>
+      </div>
+    </header>
+
+    <div class="legendbar">
+      <div class="legend-items">
+        <span class="leg"><i class="swatch pill"></i>Entry / Output</span>
+        <span class="leg"><i class="swatch agent"></i>AI Agent (LLM / Vision)</span>
+        <span class="leg"><i class="swatch code"></i>Deterministic Code Gate</span>
+        <span class="leg"><i class="swatch decision"></i>Decision Branch</span>
+        <span class="leg"><i class="swatch store"></i>Data / Cache / Trace</span>
+        <span class="leg"><i class="swatch fallback"></i>Fallback / Error / Halt</span>
+      </div>
+      <div class="hint">Drag to pan · Wheel to zoom · Keys 1–6 switch views · 0 to fit</div>
+    </div>
+
+    <main class="viewport" id="viewport">
+      <svg class="canvas" id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    </main>
+  </div>
+
+  <script src="assets/diagrams.js" charset="utf-8"></script>
+  <script src="assets/render.js" charset="utf-8"></script>
+</body>
+</html>

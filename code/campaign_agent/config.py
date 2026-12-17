@@ -10,7 +10,7 @@ from typing import Mapping
 
 from .data.store import REQUEST_FILES, TABLES
 
-# code/ in the repository, or the folder code.zip was extracted into.
+# code/ in the repository, or the folder a release bundle was extracted into.
 CODE_DIR = Path(__file__).resolve().parents[1]
 
 ENV_DATASET_DIR = "DATASET_DIR"
@@ -26,7 +26,7 @@ class Paths:
 
 
 def add_path_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--dataset-dir", help=f"challenge dataset folder (env {ENV_DATASET_DIR})")
+    parser.add_argument("--dataset-dir", help=f"campaign dataset folder (env {ENV_DATASET_DIR})")
     parser.add_argument("--output", help=f"output CSV path (env {ENV_OUTPUT_PATH})")
     parser.add_argument("--runs-dir", help=f"folder for run artefacts (env {ENV_RUNS_DIR})")
 

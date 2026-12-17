@@ -1,52 +1,17 @@
-/* Campaign Desk: lays out the data embedded in this page. It computes no metric and writes no file.
-   Every value from the data is added as a text node, never parsed as markup. */
-"use strict";
-(function () {
-  var DATA = JSON.parse(document.getElementById("data").textContent);
+/* Campaign Desk: the desk screens and the router. Lays out the data embedded in this page; it computes no metric and
+   writes no file. Every value from the data is added as a text node, never parsed as markup. */
+(function (D) {
+  var DATA = D.block("data") || {};
+  var HAS_DESK = Array.isArray(DATA.cases);
   var APP = document.getElementById("app");
   var BY_ID = {};
-  DATA.cases.forEach(function (c) { BY_ID[c.id] = c; });
-  var liveNode = document.getElementById("live");
-  var LIVE = liveNode ? JSON.parse(liveNode.textContent) : null; /* present only when serve_ui.py serves the page */
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  (DATA.cases || []).forEach(function (c) { BY_ID[c.id] = c; });
+  var el = D.el, append = D.append, isNumber = D.isNumber, money = D.money, count = D.count, day = D.day,
+    share = D.share, plural = D.plural, chip = D.chip;
 
-  /* ---------- small builders ---------- */
-  function el(tag, attrs) {
-    var node = document.createElement(tag);
-    Object.keys(attrs || {}).forEach(function (key) {
-      var value = attrs[key];
-      if (value === null || value === undefined || value === false) return;
-      if (key === "class") node.className = value;
-      else if (key.indexOf("on") === 0) node.addEventListener(key.slice(2), value);
-      else node.setAttribute(key, value === true ? "" : value);
-    });
-    for (var i = 2; i < arguments.length; i++) append(node, arguments[i]);
-    return node;
-  }
-  function append(node, kid) {
-    if (kid === null || kid === undefined || kid === false) return;
-    if (Array.isArray(kid)) kid.forEach(function (k) { append(node, k); });
-    else node.appendChild(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  }
-  function isNumber(v) { return typeof v === "number" && isFinite(v); }
-  function money(v, places) {
-    if (!isNumber(v)) return "n/a";
-    var p = places === undefined ? (Math.abs(v - Math.round(v)) < 0.005 ? 0 : 2) : places;
-    var text = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: p, maximumFractionDigits: p });
-    return (v < 0 ? "-$" : "$") + text;
-  }
-  function count(v) { return isNumber(v) ? v.toLocaleString("en-US", { maximumFractionDigits: 4 }) : "n/a"; }
-  function day(iso, withYear) {
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
-    if (!m) return iso || "n/a";
-    return MONTHS[Number(m[2]) - 1] + " " + Number(m[3]) + (withYear ? ", " + m[1] : "");
-  }
   function at(iso) { return Date.parse(iso + "T00:00:00Z"); }
-  function share(part, whole) { return whole > 0 ? Math.max(0, Math.min(100, 100 * part / whole)) : 0; }
-  function plural(n, word) { return count(n) + " " + word + (n === 1 ? "" : "s"); }
   var VERDICT_CLASS = { PASS: "pass", WARN: "wait", FAIL: "fail" };
   var SEVERITY_CLASS = { error: "fail", warning: "wait", info: "hide" };
-  function chip(text, kind) { return el("span", { "class": "chip " + kind }, text); }
   function verdictChip(c) {
     var errors = c.findings.filter(function (f) { return f.severity === "error"; }).length;
     var warnings = c.findings.filter(function (f) { return f.severity === "warning"; }).length;
@@ -160,7 +125,7 @@
       Object.keys(state).forEach(function (k) { if (state[k]) query.set(k, state[k]); });
       try { history.replaceState(null, "", "#/cases" + (String(query) ? "?" + query : "")); } catch (e) { /* file pages may refuse */ }
     }
-    function set(key, value) { state[key] = value; remember(); show(); }
+    function set(key, value) { state[key] = value; remember(); show(); D.announce(heading.textContent); }
     function select(key, label, values) {
       var node = el("select", { onchange: function () { set(key, node.value); } },
         el("option", { value: "" }, "Any"), values.map(function (v) { return el("option", { value: v }, v); }));
@@ -498,41 +463,6 @@
         c.findings.length ? findingList(c.findings) : el("p", { "class": "sub" }, "No check raised anything for this request."))];
   }
 
-  /* ---------- evaluator ---------- */
-  function evaluator() {
-    var e = DATA.evaluator, names = Object.keys(e.checks);
-    var max = 1;
-    names.forEach(function (n) { max = Math.max(max, e.checks[n].error, e.checks[n].warning, e.checks[n].info); });
-    function cell(n, severity, kind) {
-      if (e.not_run.indexOf(n) >= 0) return "not run";
-      var value = e.checks[n][severity];
-      return [count(value), value ? hbar(value, max, kind, n + ": " + value + " " + severity) : null];
-    }
-    var out = [el("div", { "class": "hero reveal" }, el("h1", {}, plural(e.totals.error || 0, "error") + " and " +
-      plural(e.totals.warning || 0, "warning") + " across " + plural(DATA.overview.cases, "request") + "."),
-      el("p", { "class": "sub" }, "An error is a wrong figure, reference or limit. A warning is something to look at or that could not be checked."))];
-    if (e.file_findings.length) out.push(el("section", {}, el("h2", {}, "The file itself"), findingList(e.file_findings)));
-    out.push(el("section", {}, el("h2", {}, "By check"), table([["Check"], ["Errors", true], ["Warnings", true], ["Info", true]],
-      names.map(function (n) {
-        return [el("span", { "class": "mono" }, n), cell(n, "error", "bad"), cell(n, "warning", "warn"), cell(n, "info", null)];
-      }))));
-    if (e.sample) {
-      var rates = Object.keys(e.sample).filter(function (k) { return k !== "cases" && k !== "differences" && k !== "scored"; });
-      out.push(el("section", {}, el("h2", {}, "Agreement with the worked samples"),
-        el("p", { "class": "sub" }, plural(e.sample.cases, "sample request") + ", " + plural(e.sample.differences, "difference") +
-          ". The reference plans are one reasonable answer each."),
-        table([["Measure"], ["Agreement", true]], rates.map(function (k) {
-          var v = e.sample[k];
-          return [k.replace(/_/g, " "), isNumber(v) ? [count(Math.round(v * 1000) / 10) + "%", hbar(v, 1, null, k)] : "n/a"];
-        }))));
-    }
-    out.push(el("section", {}, el("h2", {}, "Requests to look at first"),
-      e.worst.length ? table([["Request"], ["Verdict"], ["First finding"], ["Findings", true]], e.worst.map(function (w) {
-        return [el("a", { href: "#/case/" + w.id }, w.id), chip(w.verdict, VERDICT_CLASS[w.verdict]), w.message, count(w.count)];
-      })) : el("p", { "class": "sub" }, "Every request passes every check.")));
-    return out;
-  }
-
   /* ---------- cost ---------- */
   function cost() {
     var k = DATA.cost, n = DATA.overview.cases;
@@ -568,138 +498,65 @@
       el("section", {}, el("h2", {}, "By model"), grouped(k.by_model, "Model", false))];
   }
 
-  /* ---------- ask (live only) ---------- */
-  var talk = { draft: null, turns: [], open: 0, busy: false, error: "" };
-  function onAsk() { return location.hash.indexOf("#/ask") === 0; }
-  function startFrom(id) {
-    var b = LIVE.bases.filter(function (k) { return k.id === id; })[0] || LIVE.bases[0];
-    talk.draft = { base: b.id, question: b.question, budget: b.budget, as_of: b.as_of, deadline: b.deadline, limit: b.limit };
-  }
-  function number(text) { return String(text).trim() === "" ? null : Number(text); }
-  function send() {
-    if (talk.busy) return;
-    var d = talk.draft;
-    var query = { base: d.base, question: d.question, budget: number(d.budget), as_of: d.as_of, deadline: d.deadline,
-      limit: number(d.limit) };
-    talk.busy = true;
-    talk.error = "";
-    render();
-    fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-Desk-Token": LIVE.token },
-      body: JSON.stringify(query) })
-      .then(function (reply) {
-        return reply.json().then(function (body) {
-          if (!reply.ok) throw new Error(body.error || "the question failed (" + reply.status + ")");
-          return body;
-        });
-      })
-      .then(function (answer) { talk.turns.unshift(answer); talk.open = 0; })
-      .catch(function (problem) { talk.error = problem.message; })
-      .then(function () {
-        talk.busy = false;
-        if (!onAsk()) return;
-        render();
-        scrollTo(talk.error ? "ask-status" : "answer");
-      });
-  }
-  function field(label, key, kind, more) {
-    var input = el("input", { type: kind, value: talk.draft[key], step: kind === "number" ? "any" : null, min: kind === "number" ? "0" : null,
-      oninput: function () { talk.draft[key] = input.value; } });
-    return el("label", {}, label, input, more);
-  }
-  function askForm() {
-    var pick = el("select", { onchange: function () { startFrom(pick.value); render(); } }, LIVE.bases.map(function (b) {
-      return el("option", { value: b.id }, b.id + " · " + b.campaign + " · " + b.objective);
-    }));
-    pick.value = talk.draft.base;
-    var box = el("textarea", { rows: "6", maxlength: "2000", oninput: function () { talk.draft.question = box.value; },
-      onkeydown: function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); } });
-    box.value = talk.draft.question;
-    var base = LIVE.bases.filter(function (b) { return b.id === talk.draft.base; })[0];
-    return el("form", { "class": "card ask", onsubmit: function (e) { e.preventDefault(); send(); } },
-      el("div", { "class": "filters" }, el("label", {}, "Start from request (brings its campaign, places and guardrail)", pick)),
-      el("label", { "class": "wide" }, "Your question", box),
-      el("div", { "class": "filters" }, field("Budget ($)", "budget", "number"), field("Evidence cutoff", "as_of", "date"),
-        field("Decision deadline", "deadline", "date"), field(base.guardrail + " limit (%)", "limit", "number")),
-      el("div", { "class": "go" }, el("button", { type: "submit", "class": "run", disabled: talk.busy }, talk.busy ? "Planning…" : "Ask the agent"),
-        el("span", { "class": "sub" }, (LIVE.dry_run ? "Dry run: no model is called, so you see the drafted plan."
-          : "Each question calls the model.") + " Answers are saved apart from the submitted results. Ctrl+Enter sends.")));
-  }
-  function answerView(turn) {
-    var c = turn["case"];
-    var spent = isNumber(c.cost) ? money(c.cost, 5) : "n/a";
-    return el("div", { id: "answer", "class": "reveal" },
-      el("section", {},
-        el("div", { "class": "eyebrow" }, "You asked, from " + c.id),
-        el("blockquote", {}, c.question),
-        el("h2", { "class": "said" }, c.headline),
-        el("div", { "class": "facts" }, el("div", {}, "Budget ", el("b", {}, money(c.budget))),
-          el("div", {}, "Cutoff ", el("b", {}, day(c.as_of, true))), el("div", {}, "Cost ", el("b", {}, turn.dry_run ? "no model called" : spent)),
-          el("div", {}, "Took ", el("b", {}, count(turn.seconds) + " s")), el("div", {}, verdictChip(c))),
-        turn.note ? el("p", { "class": "finding" }, chip("partial", "wait"), " " + turn.note) : null),
-      decision(c), candidates(c), timeline(c), tests(c), trace(c), evidence(c),
-      el("section", { id: "evaluator" }, el("h2", {}, "What the evaluator found"), counts(c),
-        c.findings.length ? findingList(c.findings) : el("p", { "class": "sub" }, "No check raised anything for this answer.")));
-  }
-  function ask() {
-    if (!talk.draft) startFrom("case_01");
-    var earlier = talk.turns.map(function (turn, i) { return { turn: turn, i: i }; }).filter(function (t) { return t.i !== talk.open; });
-    return [el("div", { "class": "hero" }, el("h1", {}, "Ask the agent to plan a budget."),
-        el("p", { "class": "sub" }, "Change the question or the numbers, then see what it books, why, and what the evaluator says.")),
-      askForm(),
-      el("p", { id: "ask-status", "class": "status", role: "status", "aria-live": "polite" },
-        talk.busy ? "Planning. This usually takes a few seconds."
-          : talk.error ? [chip("not answered", "fail"), " " + talk.error] : ""),
-      talk.turns.length ? answerView(talk.turns[talk.open]) : null,
-      earlier.length ? el("section", {}, el("h2", {}, "Other questions this visit"), el("div", { "class": "cards" }, earlier.map(function (t) {
-        var c = t.turn["case"];
-        return el("button", { type: "button", "class": "card case turn", onclick: function () { talk.open = t.i; render(); scrollTo("answer"); } },
-          el("div", { "class": "top" }, el("span", { "class": "mono" }, c.id), verdictChip(c)),
-          el("h2", {}, c.headline), el("p", {}, c.question.slice(0, 160)));
-      }))) : null];
-  }
-
-  /* ---------- routing and theme ---------- */
-  function render() {
-    var hash = location.hash.replace(/^#\/?/, "");
-    var path = hash.split("?")[0], query = new URLSearchParams(hash.split("?")[1] || "");
-    var parts = path.split("/");
-    var screen = parts[0] || "overview";
-    var view = screen === "ask" && LIVE ? ask() : screen === "cases" ? cases(query) : screen === "case" ? oneCase(parts[1])
-      : screen === "evaluator" ? evaluator() : screen === "cost" ? cost() : overview();
+  /* ---------- routing ---------- */
+  function desk(screen, parts, query) {
+    var view = screen === "cases" ? cases(query) : screen === "case" ? oneCase(parts[1])
+      : screen === "evaluator" ? D.sessionsPage(null) : screen === "cost" ? cost() : overview();
     APP.textContent = "";
-    append(APP, view);
-    append(APP, el("footer", {}, "Campaign Desk reads output.csv, run traces and evaluator results; it never writes to them." +
-      (LIVE ? " Your own questions are saved under code/runs/live/." : "")));
-    document.querySelectorAll(".nav a").forEach(function (a) {
-      var target = a.getAttribute("href").replace(/^#\/?/, "") || "overview";
-      if (target === screen || (target === "cases" && screen === "case")) a.setAttribute("aria-current", "page");
-      else a.removeAttribute("aria-current");
-    });
-    document.title = (screen === "case" ? parts[1] : screen) + " · Campaign Desk";
+    APP.classList.remove("wide");
+    append(APP, el("div", { "class": "desk" }, view));
+    append(APP, el("footer", {}, "Campaign Desk reads output.csv, run traces and evaluator results; it never writes to them."));
     layoutTimeline();
     fitSegments();
     window.scrollTo(0, 0);
   }
-  var toggle = document.getElementById("theme");
-  function theme(name) {
-    document.documentElement.setAttribute("data-theme", name);
-    toggle.textContent = name === "dark" ? "Light" : "Dark";
-    toggle.setAttribute("aria-label", "Switch to " + (name === "dark" ? "light" : "dark") + " colours");
+  /* On a phone the links are one row that scrolls sideways. Only that row is moved, never the page. */
+  function showInNav(link) {
+    var row = link.parentNode.getBoundingClientRect(), at = link.getBoundingClientRect();
+    if (at.left < row.left) link.parentNode.scrollLeft -= row.left - at.left + 4;
+    else if (at.right > row.right) link.parentNode.scrollLeft += at.right - row.right + 4;
   }
-  var saved = null;
-  try { saved = localStorage.getItem("desk-theme"); } catch (e) { saved = null; }
-  theme(saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-  toggle.addEventListener("click", function () {
-    var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    theme(next);
-    try { localStorage.setItem("desk-theme", next); } catch (e) { /* the choice then lasts for this visit */ }
-  });
-  if (LIVE) {
-    var nav = document.querySelector(".nav");
-    nav.insertBefore(el("a", { href: "#/ask" }, "Ask"), nav.firstChild);
+  var shownBefore = false;
+  function render() {
+    var hash = location.hash.replace(/^#\/?/, "");
+    var path = hash.split("?")[0], query = new URLSearchParams(hash.split("?")[1] || "");
+    var parts = path.split("/");
+    var screen = parts[0] || (D.live ? "ask" : "overview");
+    var live = D.live && (D.live.screens.indexOf(screen) >= 0 || !HAS_DESK);
+    var placed = false;
+    if (live) {
+      if (D.live.screens.indexOf(screen) < 0) screen = "ask";
+      placed = D.live.show(APP, screen, parts[1] ? decodeURIComponent(parts[1]) : "");
+    } else if (HAS_DESK) {
+      if (D.live) D.live.leave();
+      desk(screen, parts, query);
+    }
+    var current = screen === "case" ? "cases" : screen === "advanced" ? "ask" : screen;
+    document.querySelectorAll(".nav a").forEach(function (a) {
+      if (a.getAttribute("data-screen") === current) {
+        a.setAttribute("aria-current", "page");
+        showInNav(a);
+      } else a.removeAttribute("aria-current");
+    });
+    document.title = (screen === "case" ? parts[1] : D.sentence(screen)) + " · Campaign Desk";
+    if (shownBefore && !placed) {
+      APP.focus({ preventScroll: true });
+      if (live) window.scrollTo(0, 0);
+    }
+    shownBefore = true;
   }
+  var links = [];
+  if (D.live) links.push(["ask", "Ask"], ["explore", "Explore"], ["saved", "Saved"]);
+  if (HAS_DESK) links.push(["overview", "Overview"], ["cases", "Cases"]);
+  if (HAS_DESK || D.live) links.push(["evaluator", "Evaluator"]);
+  if (HAS_DESK) links.push(["cost", "Cost"]);
+  append(document.getElementById("nav"), links.map(function (link) {
+    return el("a", { href: "#/" + link[0], "data-screen": link[0] }, link[1]);
+  }));
+  document.getElementById("nav").addEventListener("focusin", function (event) { showInNav(event.target); });
+  if (!links.length) return;
   window.addEventListener("hashchange", render);
   var pending = null;
   window.addEventListener("resize", function () { clearTimeout(pending); pending = setTimeout(function () { layoutTimeline(); fitSegments(); }, 120); });
   render();
-})();
+})(Desk);

@@ -29,7 +29,7 @@ def _ordered(findings: list[Finding]) -> list[Finding]:
                                            CHECKS.index(f.check)))
 
 
-def evaluate(store: EvidenceStore, output_path, requests: list[dict], profile: str = "submission") -> list[Finding]:
+def evaluate(store: EvidenceStore, output_path, requests: list[dict], profile: str = "release") -> list[Finding]:
     """The contract, the invariants and the recomputes."""
     output = contract.load_output(Path(output_path))
     findings = contract.check_contract(output, requests, profile)
@@ -38,12 +38,12 @@ def evaluate(store: EvidenceStore, output_path, requests: list[dict], profile: s
     return _ordered(findings)
 
 
-def review(store: EvidenceStore, output_path, requests: list[dict], profile: str = "submission",
+def review(store: EvidenceStore, output_path, requests: list[dict], profile: str = "release",
            traces: dict | None = None) -> list[Finding]:
     """Every level. Our own output is also read for its words (L3) and, with its traces, audited against the booking
     terms the run accepted (T1)."""
     findings = evaluate(store, output_path, requests, profile)
-    if profile == "submission":
+    if profile == "release":
         rows = contract.load_output(Path(output_path)).rows
         findings += grounding.check_grounding(store, rows, requests, traces)
         if traces is not None:
@@ -87,7 +87,7 @@ def self_test(store: EvidenceStore, dataset_dir: Path) -> int:
     requests = read_csv(dataset_dir / "sample_marketing_requests.csv")[1]
     caught = 0
     with tempfile.TemporaryDirectory() as temp:
-        baseline = evaluate(store, build_mutation(None, sample_output, store, temp), requests, "submission")
+        baseline = evaluate(store, build_mutation(None, sample_output, store, temp), requests, "release")
         baseline_errors = sum(f.severity == ERROR for f in baseline)
         print(f"baseline (unchanged LF rewrite of the samples): {baseline_errors} errors")
         for mutation in MUTATIONS:
@@ -105,8 +105,8 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="Evaluate an output.csv")
     config.add_path_args(parser)  # --output is the file being evaluated
-    parser.add_argument("--requests", help="request CSV (default: the scored requests in the dataset)")
-    parser.add_argument("--profile", choices=("submission", "reference"), default="submission")
+    parser.add_argument("--requests", help="request CSV (default: the open requests in the dataset)")
+    parser.add_argument("--profile", choices=("release", "reference"), default="release")
     parser.add_argument("--json", help="results file (default: <runs-dir>/eval/results.json)")
     parser.add_argument("--self-test", action="store_true", help="check that broken copies of the samples are caught")
     parser.add_argument("--traces", help="run folder that wrote the output: adds the audit of the booking terms")
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     findings = review(store, paths.output, requests, args.profile, traces)
     not_run = ()
-    if args.profile != "submission":
+    if args.profile != "release":
         not_run = grounding.CHECKS + terms_audit.CHECKS
     elif traces is None:
         not_run = terms_audit.CHECKS

@@ -1,0 +1,54 @@
+{
+ "id": "D14",
+ "failure_class": "False absence: a decision described in the user's words was never searched for by words, meaning or figures, and one name lookup was taken as proof.",
+ "question": "Can we commit the last $130 today? The client needs first fulfilled orders and wants a plan before the booking deadline. Require at least 11 confirmed outcomes before funding an unproven option. Count one first paid app order per new customer after an ad-attributed install, once a participating store fulfills it.",
+ "status": "no_match",
+ "message": "No—not on the available data. The first-paid-app-order campaign you described is not in the data, so I can’t verify the required confirmed outcomes or make a booking plan for it.",
+ "points": [
+  "The data lists 30 campaigns [F1], but none is the campaign you named.",
+  "Send the full name of the intended campaign if this was a nickname, typo, or translation; otherwise, I can’t assess committing the last $130 today."
+ ],
+ "understood": [
+  "\"first paid app order after ad-attributed install, fulfilled by participating store\" is not a campaign in this data"
+ ],
+ "prompt_versions": [
+  "agent.v3",
+  "composer.v3"
+ ],
+ "steps": [
+  {
+   "name": "get_campaign",
+   "status": "ran",
+   "args": "",
+   "detail": ""
+  },
+  {
+   "name": "resolve_entity",
+   "status": "ran",
+   "args": "text: first paid app order after ad-attributed install, fulfilled by participating store; kind: campaign",
+   "detail": ""
+  }
+ ],
+ "facts": [
+  {
+   "label": "Campaigns in the data",
+   "value": 30
+  },
+  {
+   "label": "Largest total budget: Renault (campaign_17)",
+   "value": 81000
+  },
+  {
+   "label": "Second largest total budget: NVIDIA (campaign_10)",
+   "value": 80000
+  },
+  {
+   "label": "Third largest total budget: Apple (campaign_08)",
+   "value": 78000
+  },
+  {
+   "label": "campaign named 'first paid app order after ad-attributed install, fulfilled by participating store'",
+   "value": null
+  }
+ ]
+}

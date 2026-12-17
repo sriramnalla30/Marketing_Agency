@@ -1,0 +1,338 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f7;
+  --ink: #111827;
+  --ink-2: #4b5563;
+  --border: rgba(17, 24, 39, 0.12);
+  --dot: rgba(17, 24, 39, 0.11);
+
+  --input-bg: #eef6ff;
+  --input-bd: #2563eb;
+  --input-ink: #1e3a8a;
+
+  --ai-bg: #fff4ed;
+  --ai-bd: #ea580c;
+  --ai-ink: #9a3412;
+
+  --code-bg: #ecfdf5;
+  --code-bd: #059669;
+  --code-ink: #065f46;
+
+  --dec-bg: #fefce8;
+  --dec-bd: #ca8a04;
+  --dec-ink: #713f12;
+
+  --stop-bg: #fef2f2;
+  --stop-bd: #dc2626;
+  --stop-ink: #991b1b;
+
+  --data-bg: #f5f3ff;
+  --data-bd: #6d28d9;
+  --data-ink: #4c1d95;
+
+  --edge-main: #64748b;
+  --edge-yes: #059669;
+  --edge-branch: #d97706;
+  --edge-stop: #dc2626;
+  --edge-data: #6d28d9;
+  --pill-bg: #ffffff;
+  --glow: #ea580c;
+
+  --band-1: rgba(37, 99, 235, 0.04);
+  --band-2: rgba(234, 88, 12, 0.045);
+  --band-3: rgba(5, 150, 105, 0.04);
+  --band-4: rgba(109, 40, 217, 0.04);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0f17;
+  --surface: #131924;
+  --surface-2: #1b2332;
+  --ink: #f1f5f9;
+  --ink-2: #94a3b8;
+  --border: rgba(255, 255, 255, 0.12);
+  --dot: rgba(255, 255, 255, 0.10);
+
+  --input-bg: #13233d;
+  --input-bd: #60a5fa;
+  --input-ink: #bfdbfe;
+
+  --ai-bg: #2e180d;
+  --ai-bd: #fb923c;
+  --ai-ink: #fed7aa;
+
+  --code-bg: #0c2921;
+  --code-bd: #34d399;
+  --code-ink: #a7f3d0;
+
+  --dec-bg: #29220a;
+  --dec-bd: #facc15;
+  --dec-ink: #fef08a;
+
+  --stop-bg: #2d1215;
+  --stop-bd: #f87171;
+  --stop-ink: #fecaca;
+
+  --data-bg: #1f1738;
+  --data-bd: #a78bfa;
+  --data-ink: #ddd6fe;
+
+  --edge-main: #94a3b8;
+  --edge-yes: #34d399;
+  --edge-branch: #fbbf24;
+  --edge-stop: #f87171;
+  --edge-data: #a78bfa;
+  --pill-bg: #131924;
+  --glow: #fb923c;
+
+  --band-1: rgba(96, 165, 250, 0.055);
+  --band-2: rgba(251, 146, 60, 0.06);
+  --band-3: rgba(52, 211, 153, 0.05);
+  --band-4: rgba(167, 139, 250, 0.055);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, var(--ai-bd), var(--code-bd));
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-text strong {
+  font-size: 14px;
+}
+
+.brand-text span {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tab {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tab:hover { color: var(--ink); }
+
+.tab.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover { background: var(--surface-2); }
+
+.btn.primary {
+  background: var(--ai-bd);
+  color: #ffffff;
+  border-color: var(--ai-bd);
+}
+
+.btn.primary:hover { filter: brightness(1.06); }
+
+.btn.active-chip {
+  background: var(--input-bd);
+  color: #ffffff;
+  border-color: var(--input-bd);
+}
+
+.zoom-label {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.subbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--ink-2);
+  flex-wrap: wrap;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.sw {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1.5px solid;
+  display: inline-block;
+}
+
+.sw.input { border-radius: 99px; background: var(--input-bg); border-color: var(--input-bd); }
+.sw.ai { background: var(--ai-bg); border-color: var(--ai-bd); }
+.sw.code { background: var(--code-bg); border-color: var(--code-bd); }
+.sw.dec { transform: rotate(45deg) scale(0.84); border-radius: 2px; background: var(--dec-bg); border-color: var(--dec-bd); }
+.sw.stop { background: var(--stop-bg); border-color: var(--stop-bd); }
+.sw.data { background: var(--data-bg); border-color: var(--data-bd); }
+
+.rule-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.simbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.simbar[hidden] { display: none; }
+
+.sim-scenarios, .sim-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sim-status {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.viewport {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  cursor: grab;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  user-select: none;
+}
+
+.viewport.dragging { cursor: grabbing; }
+
+svg.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes pulseDash {
+  to { stroke-dashoffset: -28; }
+}
+
+.edge-pulse {
+  animation: pulseDash 0.85s linear infinite;
+}

@@ -48,17 +48,17 @@ def test_every_scored_and_sample_request_can_be_a_starting_point(desk):
 
 
 def test_a_written_request_is_planned_and_evaluated_as_written(desk, dataset_dir):
-    scored = (dataset_dir / "marketing_requests.csv").read_bytes()
-    submitted = config.CODE_DIR.parent / "output.csv"
-    before = submitted.read_bytes() if submitted.is_file() else None
+    requests_file = (dataset_dir / "marketing_requests.csv").read_bytes()
+    plan_file = config.CODE_DIR.parent / "output.csv"
+    before = plan_file.read_bytes() if plan_file.is_file() else None
     answer = desk.ask(query(desk, question="Split what is left between the two cities.", budget=90))
     case = answer["case"]
     assert case["question"] == "Split what is left between the two cities."
     assert case["budget"] == 90 and case["funded"] <= 90
     assert case["verdict"] in ("PASS", "WARN") and case["candidates"]
     assert (desk.runs_dir / answer["run_id"] / "output.csv").is_file()
-    assert (dataset_dir / "marketing_requests.csv").read_bytes() == scored
-    assert (submitted.read_bytes() if submitted.is_file() else None) == before, "the submitted file was touched"
+    assert (dataset_dir / "marketing_requests.csv").read_bytes() == requests_file
+    assert (plan_file.read_bytes() if plan_file.is_file() else None) == before, "the plan file was touched"
 
 
 def test_a_later_cutoff_shows_what_an_earlier_one_hid(desk):
@@ -229,3 +229,31 @@ def test_a_setting_that_cannot_be_read_does_not_drop_the_answer(server, desk, mo
 
 def test_a_half_sent_question_is_given_up_on(server):
     assert 0 < server.RequestHandlerClass.timeout <= 60
+
+
+def test_a_key_pasted_into_the_older_ask_route_is_not_kept(server, desk, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(desk, "ask", lambda asked: seen.update(asked) or {})
+    pasted = "sk-" + "a1B2c3D4" * 4
+
+    call(server, "POST", "/api/ask", json.dumps(query(desk, question=f"use {pasted} please")), allowed(desk))
+
+    assert seen and pasted not in seen["question"] and "***" in seen["question"]
+
+
+def test_a_rating_is_saved_through_the_page_and_returns_with_the_conversation(server, desk):
+    def post(path, body, headers=None):
+        status, text = call(server, "POST", path, json.dumps(body), headers or allowed(desk))
+        return status, json.loads(text)
+
+    thread = post("/api/v1/threads", {})[1]["thread_id"]
+    turn = post(f"/api/v1/threads/{thread}/turns",
+                {"client_request_id": "r1", "message": "How many ads?", "mode": "offline"})[1]["turn_id"]
+    path = f"/api/v1/threads/{thread}/feedback"
+
+    assert post(path, {"turn_id": turn, "rating": "up"}) == (200, {"turn_id": turn, "rating": "up"})
+    got = json.loads(call(server, "GET", f"/api/v1/threads/{thread}", headers=allowed(desk))[1])
+    assert got["ratings"] == {turn: "up"} and got["asked"] == {turn: {"message": "How many ads?"}}
+    assert post(path, {"turn_id": turn, "rating": "great"})[0] == 400
+    assert post(path, {"turn_id": "turn-none", "rating": "up"})[0] == 404
+    assert post(path, {"turn_id": turn, "rating": None}, {"Content-Type": "application/json"})[0] == 403
